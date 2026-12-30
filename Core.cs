@@ -32,7 +32,7 @@ class Probes
     static readonly HttpClient client = new(new SocketsHttpHandler { UseProxy=false, AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.Zero }) { MaxResponseContentBufferSize = 65536, Timeout = TimeSpan.FromSeconds(7) };
 #endif
 #if !FLOW_TESTS
-    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.5.2");
+    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.0");
 #endif
     static async Task<int?> Check(string url, CancellationToken token,HttpClient http,Action timeout)
     {
@@ -153,7 +153,7 @@ class Probes
         handler.SslOptions.RemoteCertificateValidationCallback=Lab.Validate;
 #endif
         using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(7),MaxResponseContentBufferSize=65536};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.5.2");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.0");
         return await Collect(http,proxy,t);
     }
     static async Task<Sample> Collect(HttpClient http,IWebProxy? proxy,CancellationToken token)
@@ -231,9 +231,10 @@ class Memory
     public List<Reading> Readings{get;set;}=[];
     public List<ClientProfile> Clients{get;set;}=[];
     public bool UseProxy{get;set;}
+    public bool Smart{get;set;}
     public BrowserId? PowerBrowser{get;set;}
     [System.Text.Json.Serialization.JsonIgnore]
-    public BrowserId? LaunchTarget=>UseProxy&&PowerBrowser is {} id&&Enum.IsDefined(id)&&
+    public BrowserId? LaunchTarget=>UseProxy&&!Smart&&PowerBrowser is {} id&&Enum.IsDefined(id)&&
         Applications.Mode(this,id)==RoutingMode.Enabled?id:null;
     public string ProxyHost{get;set;}="127.0.0.1";
     public int ProxyPort{get;set;}=1080;
@@ -326,7 +327,9 @@ partial class Core(Memory mem, IEnumerable<IEngine> engines, Func<CancellationTo
     Plan lastPath = Plan.Direct;
     async Task<Sample> Read(CancellationToken t)
     {
+        CheckNetwork();
         var result = await session.Measure(probe, t);
+        CheckNetwork();
         t.ThrowIfCancellationRequested();
         lastPath = Current;
         return Last = result;

@@ -34,7 +34,8 @@ sealed class Adapters
     IEngine? owner;
     public Plan Current { get; private set; } = Plan.Direct;
     public Stage Stage { get; private set; }
-    public bool Active => owner != null && Stage == Stage.Active && owner.Healthy();
+    internal bool Healthy => owner?.Healthy()==true;
+    public bool Active => Stage == Stage.Active && Healthy;
     public IEnumerable<(Capabilities Info, AdapterReport Report)> Reports =>
         registry.Values.Select(a => (a.Capabilities, a.Diagnostics()));
 

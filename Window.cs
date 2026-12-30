@@ -148,11 +148,16 @@ partial class Shell : Window
         prefs = memory; db = store;
         proxy=adapters.OfType<ByeDpi>().Single();
         proxy.Configure(new(prefs.ProxyHost,prefs.ProxyPort));
-        if(proxy.Detect()!=Fault.None)prefs.UseProxy=false;
+        if(proxy.Detect()!=Fault.None&&!prefs.Smart)prefs.UseProxy=false;
+#if YT_ALT12 && !FLOW_TESTS
+        if(File.Exists(KitConsole.Archive)){
+            try{trial.Configure(KitConsole.Archive);}catch(EngineException){/* unavailable until verified */}
+        }
+#endif
         core = new(memory, Flowseal.Installed?adapters.Append(trial):adapters, Probes.Run, Save, Status){Id=prefs.Network()};
         foreach(var app in browsers)app.Changed+=()=>{if(!closing)Draw();};
         proxy.Lost+=()=>Dispatcher.InvokeAsync(()=>{
-            if(active==null||active.IsCancellationRequested||!prefs.UseProxy||proxy.Healthy())return;
+            if(active==null||active.IsCancellationRequested||!prefs.UseProxy||proxy.Healthy()||trialRunning||prefs.Smart&&core.Current.Adapter!=ByeDpi.Id)return;
             engineLost=true;
             foreach(var app in browsers)app.Dispose();
             Status(Phase.Recover,"repair");
@@ -189,7 +194,7 @@ partial class Shell : Window
         if (ph == Phase.Online && core.Verified != Phase.Online) { ph = Phase.Limited; reason = "Exited"; }
         phase = ph; note = reason; Draw();
     }
-    async void Toggle(bool once = false,bool compare=false,BrowserRoute? browser=null)
+    async void Toggle(bool once = false,bool compare=false,BrowserRoute? browser=null,bool fallback=false)
     {
         if (active != null) { if (!active.IsCancellationRequested) { Status(Phase.Stopping); active.Cancel(); } return; }
         if (!IsEnabled) return;
@@ -238,9 +243,17 @@ partial class Shell : Window
             {
                 t.ThrowIfCancellationRequested();
                 var id = first ? core.Id : prefs.Network();
-                if (id != core.Id) { Status(Phase.Stopping); await CloseApps();await core.Stop();engineLost=false; core.Id = id; first = true; failures = 0; core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null; }
+                if (id != core.Id) { fallback=false; Status(Phase.Stopping); await CloseApps();await core.Stop();engineLost=false; core.Id = id; first = true; failures = 0; core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null; }
                 bool ok;
-                if(prefs.UseProxy)ok=await CheckRoute(t);
+                if(prefs.Smart){
+                    if(first){core.ResetBudget();BindSmartNetwork();}
+                    var result=await SmartRoute(t,fallback);
+                    fallback=false;
+                    measuredViaProxy=core.Current.Adapter==ByeDpi.Id;
+                    if(result==null&&core.Stage==Stage.Idle){Status(Phase.Limited,"approveAlt");break;}
+                    ok=result==true;
+                }
+                else if(prefs.UseProxy)ok=await CheckRoute(t);
                 else if (first) ok = await core.Cycle(false, t);
                 else
                 {
@@ -259,7 +272,8 @@ partial class Shell : Window
                 else
                 {
                     Status(Phase.Limited, Reason());
-                    if (++failures >= 3||prefs.UseProxy&&core.Stage==Stage.Idle) break;
+                    failures=Math.Min(failures+1,3);
+                    if (failures>=3&&!(prefs.Smart&&core.Alive)||prefs.UseProxy&&core.Stage==Stage.Idle) break;
                 }
                 if (await change.WaitAsync(TimeSpan.FromSeconds(ok ? 90 : 60 * failures), t))
                 {
@@ -278,6 +292,7 @@ partial class Shell : Window
         finally
         {
             try { try{await CloseApps();}finally{await core.Stop();} if (phase == Phase.Stopping) Status(Phase.Off); } catch { Status(Phase.Error, "stop"); }
+            core.GuardNetwork(null);
             browserTest=null;
             active = null;
             if (note == "running") note = "possible";
@@ -292,6 +307,8 @@ partial class Shell : Window
     };
     string Note => note switch
     {
+        "approveAlt"=>L("ALT12 available · manual approval required","Доступен ALT12 · требуется подтверждение"),
+        "altMeasured"=>L("ALT12 · web checks passed · playback and voice unverified","ALT12 · веб-проверки пройдены · видео и голос не проверены"),
         "trial"=>L("Flowseal · compatibility unverified","Flowseal · совместимость не проверена"),
         "trialDone"=>L("Trial stopped · compatibility unverified","Тест остановлен · совместимость не проверена"),
         "repair"=>L("Rechecking the proxy","Повторная проверка прокси"),
@@ -373,9 +390,9 @@ partial class Shell : Window
         g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         Text(g, key, 15, Ink, true); Grid.SetColumn(Text(g, value, 14, color ?? Soft), 1);
     }
-    void Choose(bool use){
+    void Choose(bool use,bool smart=false){
         if(active!=null)return;
-        prefs.UseProxy=use;
+        prefs.UseProxy=use;prefs.Smart=smart;
         core.Last=null;discord=youtube=null;quic=null;cdn=null;media=null;measuredViaProxy=false;
         Save();Status(Phase.Off);
     }
@@ -384,7 +401,10 @@ partial class Shell : Window
         var a = core.Last;
         var mode=Stack(p,true);
         var direct=Button(mode,L("Diagnostics","Диагностика"),()=>Choose(false),!prefs.UseProxy);
-        var local=Button(mode,"ByeDPI · SOCKS5",()=>Choose(true),prefs.UseProxy);
+        var local=Button(mode,"ByeDPI · SOCKS5",()=>Choose(true),prefs.UseProxy&&!prefs.Smart);
+        var smart=Button(mode,L("Smart","Авто"),()=>Choose(true,true),prefs.Smart);
+        smart.IsEnabled=active==null;
+        smart.ToolTip=L("Check direct access first, then local engines","Сначала проверить прямое подключение, затем локальные движки");
         direct.IsEnabled=active==null;
         local.IsEnabled=active==null&&proxy.Detect()==Fault.None;
         Button(mode,"⚙",()=>{page=4;Draw();}).ToolTip=Pages[4];
@@ -394,6 +414,8 @@ partial class Shell : Window
             prefs.UseProxy&&core.Stage==Stage.Initializing?L("Starting","Запуск"):
             L("Stopped · Available","Остановлен · Доступен");
         Row(p,"ByeDPI  ·  "+label,L("Network  ", "Сеть  ") + NetworkName,Accent);
+        if(prefs.Smart&&active==null&&note=="approveAlt"&&trial.Archive!=null)
+            Button(p,L("Start ALT12 · 5 min (UAC)","Запустить ALT12 · 5 мин (UAC)"),RunTrial,true);
         var hero = Card(p, 14);
         var stage = new Grid { Height = prefs.UseProxy?146:190 }; hero.Children.Add(stage);
         var hue = phase == Phase.Online && core.Verified==Phase.Online ? "149670" : "2664DD";

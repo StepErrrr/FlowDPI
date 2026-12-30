@@ -19,7 +19,7 @@ partial class Shell
             case 1:
                 Button(s, active == null ? L("Run direct checks", "Проверить напрямую") : ActionName, () => Toggle(true), true);
                 Text(s, State + "   " + Note, 14, Soft);
-                if(a!=null)Text(s,measuredViaProxy?"SOCKS5 · "+proxy.Endpoint:L("Direct measurements","Прямые измерения"),14,Accent,true);
+                if(a!=null)Text(s,trialRunning?"Flowseal · "+Flowseal.ProfileId:measuredViaProxy?"SOCKS5 · "+proxy.Endpoint:L("Direct measurements","Прямые измерения"),14,Accent,true);
                 AdapterStatus(s);
                 if(lastBrowserCheck is {} check&&check.Network==core.Id){
                     Text(s,check.Browser+" · "+check.Profile+L(" · Last browser test"," · Последняя проверка браузера"),15,Accent,true);
@@ -199,7 +199,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.5.2 Preview");
+                Row(s, L("Current version", "Версия"), "0.6.0 Preview");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if (update != "busy") Button(s, L("Check for updates", "Проверить обновления"), () => Update(false), true);
                 Text(s, update switch
@@ -215,7 +215,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.5.2 Preview", 23, Accent, true);
+                Text(s, "FlowDPI    0.6.0 Preview", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -272,10 +272,12 @@ partial class Shell
     }
 #if NATIVE_KIT
     internal void OpenKit(){
+        kitSession=true;
         trial.Configure(KitConsole.Archive);
         page=4;
     }
 #endif
+    bool kitSession=false;
     void PickArchive()
     {
         var picker=new Microsoft.Win32.OpenFileDialog{Filter="Flowseal 2.0.0|*.zip",CheckFileExists=true};
@@ -288,21 +290,41 @@ partial class Shell
         if(active!=null||trialRunning||trial.Blocked||trial.Archive==null||!IsEnabled)return;
         using var c=active=new CancellationTokenSource();
         trialRunning=true;desktop=null;trialVideo=Playback.Untested;
+        bool smart=prefs.Smart&&!kitSession,fallback=false;
+        var network=core.Id;
+        measuredViaProxy=false;
+        async Task Observe(CancellationToken t){
+            while(true){
+                var ok=await core.SmartMeasure(t);
+                if(ok==false){fallback=true;return;}
+                Status(ok==true?Phase.Online:Phase.Limited,ok==true?"altMeasured":"trial");
+                await Task.Delay(TimeSpan.FromSeconds(60),t);
+            }
+        }
         core.Last=null;
         Fault error=Fault.None;
         try{
             Status(Phase.Initializing,"trial");
-            await core.TrialRun(trial,c.Token);
+            if(smart){
+                if(network.Length==0||prefs.Network()!=network||LinkCheck.State()!=TunnelState.NotDetected)
+                    throw new EngineException(Fault.Conflict);
+                BindSmartNetwork();
+            }
+            await core.TrialRun(trial,c.Token,smart?Observe:null);
         }catch(OperationCanceledException){}
         catch(EngineException ex){error=ex.Kind;}
         catch{error=Fault.Worker;}
         finally{
+            fallback=fallback&&!c.IsCancellationRequested;
+            core.GuardNetwork(null);
+            if(smart)core.Last=null;
             c.Cancel();videoRoute?.Dispose();
             active=null;trialRunning=false;
             if(trial.Blocked)error=Fault.Cleanup;
             if(error==Fault.None)Status(Phase.Off,"trialDone");
             else Status(Phase.Error,error.ToString());
         }
+        if(fallback&&!closing&&error==Fault.None&&prefs.Network()==network)Toggle(fallback:true);
     }
     void AdapterStatus(Panel panel)
     {
@@ -341,7 +363,7 @@ partial class Shell
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.5.2");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.0");
             if (!download)
             {
                 asset = null; notes = "";

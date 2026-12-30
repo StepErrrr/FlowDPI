@@ -1,6 +1,10 @@
-# FlowDPI 0.5.1 Preview
+# FlowDPI 0.6.0 Preview
 
-В «Настройках» выберите [официальный ZIP Flowseal 2.0.0](https://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0). Кнопка «Начать тест (UAC)» запускает один сеанс general до пяти минут. Пока он активен, доступны YouTube, Discord Desktop и проверка сокетов. Discord остаётся открытым после остановки. Подробности в [протоколе проверки](REAL_NETWORK_VALIDATION.md).
+На главной странице выберите «Авто» → «Включить». Режим проверяет доступ напрямую, затем при необходимости локальный ByeDPI. Проверки могут отправлять запросы напрямую. При обнаружении VPN или прокси автоматический режим останавливается. Обычный режим SOCKS5 выбирается отдельно.
+
+Для сборки Preview используются NativeKit=true и YouTubeAlt12=true. История измерений хранится отдельно от 0.5.2. Запуск Flowseal требует явного согласия на каждый сеанс. Успешная проверка сайта не подтверждает воспроизведение или голос.
+
+В «Настройках» выберите [официальный ZIP Flowseal 2.0.0](https://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0). Кнопка «Начать тест (UAC)» запускает один сеанс general с правилом YouTube ALT12 до пяти минут. Пока он активен, доступны YouTube, Discord Desktop и проверка сокетов. Discord остаётся открытым после остановки. Подробности в [протоколе проверки](REAL_NETWORK_VALIDATION.md).
 
 In Settings choose the official Flowseal 2.0.0 ZIP. Start trial (UAC) requests elevation once for up to five minutes. Stop leaves Discord open. The browser test measures 60 seconds of player progress. Verify decoded frames, network path and voice separately. See [validation](REAL_NETWORK_VALIDATION.md).
 

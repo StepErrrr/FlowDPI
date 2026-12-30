@@ -1,5 +1,5 @@
-# FlowDPI 0.5.2 Preview
-- NativeKit + YouTubeAlt12. KitWorker.cs uses only the official ALT12 Youtube rule. General and ALT2 remain separate. ByeDPI fallback retained.
-- KitConsole.cs and YouTubeTrace.cs track driver readiness, session, TCP/TLS/HTTPS, HTTP/3 and Discord API/Gateway. Validate-YouTube.cjs checks playback separately.
-- Release QA build clean. 194 PASS including 46 integration in ../../work/qa052/results.txt. Profile isolation, local lifecycle/TLS and playback fixtures passed.
-- ../FlowTest-052-ALT12/START.cmd. Wi-Fi 20261230-043810-bd6fda.jsonl: YouTube TLS/HTTPS 0/8 direct, 8/8 ALT12. Discord API and Gateway passed. Exit 0, driver/stage gone, network fingerprint unchanged, Defender on. User reports working. HTTP/3 failed both phases. 60 s video, voice UDP and external route unverified.
+# FlowDPI 0.6.0 Preview
+- Branch dev/0.6.0-smart from f6338c0. NativeKit=true, YouTubeAlt12=true. SmartEngine.cs, SmartUI.cs. Separate local SQLite in StepErrrr/FlowDPI-060-Preview.
+- Profile pin 9A2D4D41BF27DBFB4E393A86153D3FC45F41B038BD12F2A9D5A2B83C3BC746EB. Original 0.5.2 release and backup live outside this tree.
+- Release QA clean. 16 Smart tests, official rule isolation, 198 regression checks including 50 integration, 4 UI checks. ../../work/qa060/results.txt, ui.txt.
+- Flowseal requires explicit approval for each 300 s session. No live 0.6.0 driver, playback, voice or provider validation. Prior Wi-Fi results apply only to 0.5.2.

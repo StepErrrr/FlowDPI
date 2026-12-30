@@ -1,10 +1,15 @@
 namespace Flow;
 
 // Only the explicit UI trial can create a worker. Normal adapter operations can
-// attach to a ready worker but cannot elevate or promote a trial to known-good.
+// attach to a ready worker. Only Smart measures service health after explicit approval.
 sealed class Flowseal : IEngine
 {
-    internal static readonly Plan Trial = new("flowseal","general",3);
+#if YT_ALT12
+    internal const string ProfileId="general-yt-alt12";
+#else
+    internal const string ProfileId="general";
+#endif
+    internal static readonly Plan Trial = new("flowseal",ProfileId,3);
     internal const string ZipHash="D684DD566FF286A4C4FC5615E06455058859F01E98142E2853468A9509AC3D70";
 #if NATIVE_KIT
     public static bool Installed => true;
@@ -31,7 +36,7 @@ sealed class Flowseal : IEngine
         return Task.CompletedTask;
     }
     public Task<Sample> Measure(Func<CancellationToken,Task<Sample>> direct,CancellationToken t)
-        => throw new EngineException(Fault.Unsupported);
+        => Healthy()?direct(t):throw new EngineException(Fault.Exited);
 
     internal static FileStream LockFile(string path,string expected)
     {
@@ -126,14 +131,24 @@ sealed class Flowseal : IEngine
 
 partial class Core
 {
-    public async Task TrialRun(Flowseal trial,CancellationToken t)
+    public async Task TrialRun(Flowseal trial,CancellationToken t,Func<CancellationToken,Task>? observe=null)
     {
         if(Stage!=Stage.Idle)throw new EngineException(Fault.Conflict);
         try{
             await trial.Prepare(t);
             await session.Start(Flowseal.Trial,t);
             report(Phase.Test,"trial");
-            await trial.Wait(t);
+            if(observe==null)await trial.Wait(t);
+            else{
+                using var stop=CancellationTokenSource.CreateLinkedTokenSource(t);
+                var exit=trial.Wait(stop.Token);
+                var monitor=observe(stop.Token);
+                var done=await Task.WhenAny(exit,monitor);
+                stop.Cancel();
+                try{await (done==exit?monitor:exit);}
+                catch(OperationCanceledException) when(stop.IsCancellationRequested){}
+                await done;
+            }
         }finally{
             if(Stage==Stage.Idle){try{await trial.Stop();}finally{await trial.Cleanup();}}
             else await session.Stop();

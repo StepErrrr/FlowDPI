@@ -188,6 +188,7 @@ partial class Core
 
     void Append(Plan plan,bool ok,int? ms,bool repair,bool trial=false,int? elapsed=null,
         Outcome outcome=Outcome.Unpaired,int? baseline=null,bool timedOut=false,int? cpu=null,int? memory=null,RepairCause reason=RepairCause.None){
+        CheckNetwork();
         if(Id=="")return;
         mem.Log.Add(new(Id,Mode.Direct,plan.Mask,ok,ms,repair,DateTime.UtcNow,plan.Adapter,plan.Profile,trial,elapsed,outcome,baseline,timedOut,cpu,memory,reason,trial));
         if(mem.Log.Count>400)mem.Log.RemoveAt(0);
@@ -208,7 +209,7 @@ partial class Core
             limit.CancelAfter(TimeSpan.FromSeconds(65));
             await Task.Delay(1500,limit.Token);
             var plans=Ranked(failed.Adapter).ToList();
-            var alternative=plans.FirstOrDefault(p=>p!=failed&&mem.Log.LastOrDefault(x=>x.Id==Id&&x.Key==p)?.Ok==true);
+            var alternative=plans.FirstOrDefault(p=>p!=failed&&mem.Log.LastOrDefault(x=>x.Id==Id&&x.Key==p&&(stableNetwork==null||!x.Trial))?.Ok==true);
             var first=processLost?failed:alternative??failed;
             foreach(var plan in new[]{first,previous}.OfType<Plan>().Distinct()){
                 if(!plans.Contains(plan))continue;
@@ -216,6 +217,7 @@ partial class Core
                 var reason=RolledBack?RepairCause.Rollback:processLost?RepairCause.ProcessLost:RepairCause.ServiceFailure;
                 var clock=Stopwatch.StartNew();
                 try{
+                    CheckNetwork();
                     await session.Start(plan,limit.Token);
                     var a=await Read(limit.Token);
                     var b=await Read(limit.Token);

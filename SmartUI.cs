@@ -158,6 +158,37 @@ partial class Shell
         Text(p,L("ByeDPI applies to managed browser sessions. Windows proxy settings are unchanged.",
             "ByeDPI применяется к управляемым сеансам браузера. Настройки прокси Windows не меняются."),13,Soft);
     }
+    void BindSmartNetwork(){
+        var network=core.Id;
+        core.GuardNetwork(()=>network==core.Id&&prefs.Network()==network&&LinkCheck.State()==TunnelState.NotDetected
+#if NATIVE_KIT
+            &&!KitSystem.Proxy()
+#endif
+        );
+    }
+
+    async Task<bool?> SmartRoute(CancellationToken t,bool fallback){
+        var previous=core.Current;
+        bool? result=false;
+        if(!engineLost){
+            try{result=await core.SmartMeasure(t);}
+            catch(EngineException e) when(previous!=Plan.Direct&&e.Kind is Fault.Exited or Fault.Handshake){engineLost=true;}
+            if(result!=false)return result==true;
+        }
+        bool canOffer=!fallback&&trial.Archive!=null&&!trial.Blocked;
+        if(previous==Plan.Direct){
+            if(canOffer&&core.Remembered(true)==Flowseal.Trial)return null;
+            if(await core.SmartStart(t))return true;
+        }else{
+            await CloseApps();
+            bool lost=engineLost;engineLost=false;
+            if(core.Repairs==0&&await core.Repair(previous,lost,t))return true;
+            await core.Stop();
+        }
+        if(canOffer&&core.Last is {Internet:true,DnsFailed:false,Outage:false})return null;
+        return false;
+    }
+
     async Task<bool> CheckRoute(CancellationToken t){
         var previous=core.Current;
         if(!engineLost){
