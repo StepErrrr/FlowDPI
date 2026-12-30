@@ -5,7 +5,7 @@ Flowseal zapret-discord-youtube 2.0.0 © 2024–2026 Flowseal (MIT), general.bat
 Zapret2 v1.0.7 © 2016–2026 bol-van (MIT), winws2 and Lua. https://github.com/bol-van/zapret2/tree/v1.0.7
 WinDivert (LGPLv3 or GPLv2) and Cygwin (LGPL with linking exception) remain external. Keep original notices and meet corresponding source obligations before redistribution.
 
-Full ZIP only / Только полная сборка
+Portable, installer and source ZIP / Portable, установщик и архив исходников
 
 ByeDPI v0.17.3 · MIT · © 2024 hufrea · https://github.com/hufrea/byedpi/tree/v0.17.3
 Includes kavl · MIT · © 2018 Attractive Chaos. See licenses/ByeDPI.txt and licenses/kavl.txt.
@@ -24,7 +24,7 @@ Google Chrome is optional, separately installed under Google terms. No Chrome bi
 
 Microsoft Edge is optional and installed independently under Microsoft's terms. No Edge binary or SDK is distributed. YouTube's IFrame Player API is loaded remotely only on playback test request in the production browser session.
 
-Zapret winws · target v72.13 · MIT · © 2016–2024 bol-van
+Historical reference only / Архивная справка · Zapret winws v72.13 · MIT · © 2016–2024 bol-van
 https://github.com/bol-van/zapret/blob/v72.13/docs/LICENSE.txt
 See licenses/Zapret-reference.txt. Archive quarantined on the build host. No local executable version verification.
 

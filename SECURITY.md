@@ -1,5 +1,7 @@
 # Release security / Безопасность выпуска
 
+[Distribution review, signatures and Windows warnings / Лицензии, подписи и предупреждения Windows](RELEASE-SECURITY.md)
+
 The included RC 1 executables are unsigned. The SHA-256 list checks file identity when obtained from a trusted source. It does not authenticate the publisher. Keep Defender and UAC enabled. Never restore quarantined dependencies. Report suspected security issues privately to the maintainer. Omit credentials, session tokens and identifying network logs.
 
 Приложение и установщик RC 1 без цифровой подписи. Контрольные суммы из доверенного источника позволяют сверить содержимое. Для подтверждения издателя нужна подпись. Оставьте Defender и UAC включёнными. Не восстанавливайте файлы из карантина. Сообщайте об уязвимостях автору в закрытом канале без паролей, токенов и личных сетевых данных.

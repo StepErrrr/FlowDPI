@@ -1,4 +1,6 @@
 # FlowDPI · StepErrrr
+
+[Distribution review, signatures and Windows warnings / Лицензии, подписи и предупреждения Windows](RELEASE-SECURITY.md)
 Windows x64 · 1.0.0 release preparation / Подготовка выпуска 1.0.0
 
 **English.** The supplied binaries are 0.9.2 RC 1. They display Validation. No stable build has been issued. The user confirmed YouTube, Discord, ALT12 and network restoration without a VPN on the tested network. HTTP/3 failed there. Results can vary by network. RC 1 has no trusted update key. Keep the current installation for manual rollback. See [release checklist](RELEASE-CHECKLIST.md).
