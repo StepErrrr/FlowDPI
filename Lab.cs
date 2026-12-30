@@ -78,23 +78,11 @@ static class Lab
         if(new Uri(Base).Host!="127.0.0.1")throw new InvalidOperationException();
         Client=new HttpClient(new SocketsHttpHandler{UseProxy=false,UseCookies=false,AllowAutoRedirect=false,PooledConnectionLifetime=TimeSpan.Zero,
             SslOptions=new(){RemoteCertificateValidationCallback=Validate}}){Timeout=TimeSpan.FromSeconds(4),MaxResponseContentBufferSize=65536};
-        Client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI-Lab/0.9.2");
+        Client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI-Lab/1.0.0");
     }
     public static async Task Stop(){
         Client.Dispose();
         if(site!=null){await site.StopAsync();await site.DisposeAsync();}
         certificate.Dispose();
-    }
-    public static async Task<bool> Echo(){
-        using var limit=new CancellationTokenSource(3000);
-        using var server=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
-        using var client=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
-        client.Connect((IPEndPoint)server.Client.LocalEndPoint!);
-        var nonce=RandomNumberGenerator.GetBytes(16);
-        await client.SendAsync(nonce,limit.Token);
-        var req=await server.ReceiveAsync(limit.Token);
-        if(!req.RemoteEndPoint.Equals(client.Client.LocalEndPoint))return false;
-        await server.SendAsync(req.Buffer,req.RemoteEndPoint,limit.Token);
-        return (await client.ReceiveAsync(limit.Token)).Buffer.SequenceEqual(nonce);
     }
 }

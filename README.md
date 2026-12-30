@@ -1,9 +1,9 @@
-# FlowDPI 0.9.2 Fix 3 · Windows x64 · StepErrrr
+# FlowDPI 1.0.0 RC 1 · Windows x64 · StepErrrr
 A single service failure keeps a healthy ALT12 running. Partial results are not a verified connection. Timings and failure stages are recorded locally without account, IP or browsing data.
 
 Сбой одного сервиса не останавливает исправный ALT12. При частичном доступе статус остаётся ограниченным. Измеряется доступность сайта и метаданных YouTube. Воспроизведение видео требует отдельной проверки.
 
-%LOCALAPPDATA%\StepErrrr\FlowDPI-092-Fix3\health.log
+%LOCALAPPDATA%\StepErrrr\FlowDPI-100-RC1\health.log
 
 ALT12 requires a direct network. A detected VPN blocks startup before UAC. A running engine does not confirm service connectivity.
 
@@ -22,7 +22,7 @@ The package is not bundled. An invalid archive cannot replace a working package.
 
 ## English
 
-This is an internal validation build. Keep RC 1 available. A public release has not been approved.
+This is an release candidate. Keep 0.9.2 Fix 3 available. A public release has not been approved.
 
 1. Extract the portable edition to a new local directory and run START.cmd, or use the per-user installer. Windows includes SQLite. The package carries its own .NET runtime.
 2. Select **Smart → Start**. Direct HTTPS and service checks run first. The dashboard shows web availability, the current network and recovery state. HTTPS time does not measure voice latency.
@@ -33,7 +33,7 @@ Profiles and recent observations stay in a private local SQLite file. The app co
 
 ## Русский
 
-Это внутренняя проверочная сборка. Сохраните RC 1 для отката. Публичный выпуск не согласован.
+Это предварительная сборка 1.0.0. Сохраните 0.9.2 Fix 3 для отката. Публичный выпуск не согласован.
 
 1. Распакуйте Portable в новую папку на локальном диске и откройте START.cmd либо воспользуйтесь установщиком для текущего пользователя. Среда .NET входит в комплект.
 2. Нажмите **Авто → Включить**. Сначала приложение проверит прямой доступ. На главной странице появятся текущая сеть, доступность сервисов и состояние восстановления. Отклик HTTPS измеряет время веб-запроса.

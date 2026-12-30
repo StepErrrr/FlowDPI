@@ -30,7 +30,7 @@ partial class Shell : Window
     bool dark, closing, trialRunning;
     readonly Flowseal trial=new();
     Transport? discord, youtube;
-    bool? quic;
+    bool? udp,quic;
     int? cdn;
     bool? media;
 
@@ -170,7 +170,7 @@ partial class Shell : Window
         var h = new WindowInteropHelper(this).Handle;
         int d = dark ? 1 : 0, back = 2;
         DwmSetWindowAttribute(h, 20, ref d, 4);
-        mica=OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)&&!Contrast&&
+        mica=!prefs.Opaque&&OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)&&!Contrast&&
             Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","EnableTransparency",1) is not 0&&
             DwmSetWindowAttribute(h,38,ref back,4)==0&&DwmExtendFrameIntoClientArea(h,[-1,-1,-1,-1])==0;
         if(!mica&&OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)){
@@ -276,7 +276,7 @@ partial class Shell : Window
         catch(TimeoutException){return;}
         if(closing||active!=null||epoch!=Volatile.Read(ref networkEvent)||id==core.Id)return;
         core.Id=id;core.Last=null;core.ResetBudget();
-        discord=youtube=null;quic=null;cdn=null;media=null;
+        discord=youtube=null;udp=quic=null;cdn=null;media=null;
         Status(Phase.Off,"networkChanged");
     }
     void Open() { Show(); WindowState = WindowState.Normal; Activate(); Draw(); }
@@ -306,7 +306,7 @@ partial class Shell : Window
         {
             Status(Phase.Initializing);
             core.Id = await Task.Run(prefs.Network,t).WaitAsync(TimeSpan.FromSeconds(5),t);
-            core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null;
+            core.Last = null; discord = youtube = null; udp=quic=null;cdn=null;media=null;
             Status(Phase.Analyze);
             if(browser!=null){await BrowserSession(browser,t);return;}
             if(compare){
@@ -328,9 +328,13 @@ partial class Shell : Window
                 var checks = await Task.WhenAll(Transport.Test("discord.com", 443, t), Transport.Test("www.youtube.com", 443, t));
 #endif
                 discord = checks[0]; youtube = checks[1];
-                quic = await Transport.Quic(t);
-                cdn=await Probes.Cdn(null,t);
-                media=await Probes.Media(null,t);
+                var localUdp = Transport.UdpLoopback(t);
+                var http3 = Transport.Quic(t);
+                var cdnCheck = Probes.Cdn(null,t);
+                var mediaCheck = Probes.Media(null,t);
+                await Task.WhenAll(localUdp,http3,cdnCheck,mediaCheck);
+                udp=await localUdp; quic=await http3;
+                cdn=await cdnCheck; media=await mediaCheck;
                 t.ThrowIfCancellationRequested();
                 Status(core.Last.Good ? Phase.Off : Phase.Limited, core.Last.Good ? "done" : Reason()); return;
             }
@@ -341,7 +345,7 @@ partial class Shell : Window
             {
                 t.ThrowIfCancellationRequested();
                 var id = first ? core.Id : await Task.Run(prefs.Network,t).WaitAsync(TimeSpan.FromSeconds(5),t);
-                if (id != core.Id) { Status(Phase.Stopping); await CloseApps();await core.Stop();engineLost=false; core.Id = id; first = true; failures = 0; core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null; }
+                if (id != core.Id) { Status(Phase.Stopping); await CloseApps();await core.Stop();engineLost=false; core.Id = id; first = true; failures = 0; core.Last = null; discord = youtube = null; udp=quic=null;cdn=null;media=null; }
                 bool ok;
                 if(prefs.Smart){
                     if(first){core.ResetBudget();BindSmartNetwork();}
@@ -468,7 +472,7 @@ partial class Shell : Window
         brand.Children.Add(new Image { Source = brandIcon, Width = 34, Margin = new(0, 0, 10, 0) });
         Text(brand, "FlowDPI", 22, Ink, true);
         if(ActualHeight>684){
-            var build=Text(root,"0.9.2  ·  FIX 3",11,Soft,true);
+            var build=Text(root,"1.0.0  ·  RC 1",11,Soft,true);
             build.VerticalAlignment=VerticalAlignment.Bottom;build.Margin=new(29,0,0,24);
         }
         string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D"];
@@ -502,7 +506,7 @@ partial class Shell : Window
     void Choose(bool use,bool smart=false){
         if(active!=null)return;
         prefs.UseProxy=use&&!smart;prefs.Smart=smart;core.ResetBudget();
-        core.Last=null;discord=youtube=null;quic=null;cdn=null;media=null;measuredViaProxy=false;
+        core.Last=null;discord=youtube=null;udp=quic=null;cdn=null;media=null;measuredViaProxy=false;
         Save();Status(Phase.Off);
     }
     void Home(Panel p)

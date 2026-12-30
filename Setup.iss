@@ -2,20 +2,20 @@
 #define Payload "bin\smart"
 #endif
 [Setup]
-AppId=StepErrrr.FlowDPI.Fix0923
+AppId=StepErrrr.FlowDPI.RC1001
 AppMutex=Local\FlowDPI.StepErrrr
-AppName=FlowDPI 0.9.2 Fix 3
-AppVersion=0.9.2
+AppName=FlowDPI 1.0.0 RC 1
+AppVersion=1.0.0
 AppPublisher=StepErrrr
-DefaultDirName={localappdata}\Programs\FlowDPI-0.9.2-Fix3
+DefaultDirName={localappdata}\Programs\FlowDPI-1.0.0-RC1
 DisableDirPage=yes
-DefaultGroupName=FlowDPI 0.9.2 Fix 3
+DefaultGroupName=FlowDPI 1.0.0 RC 1
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=dist
-OutputBaseFilename=FlowDPI-0.9.2-fix.3-setup-win-x64
+OutputBaseFilename=FlowDPI-1.0.0-rc.1-setup-win-x64
 SetupIconFile=Flow.ico
 UninstallDisplayIcon={app}\FlowDPI\FlowDPI.exe
 WizardStyle=modern
@@ -39,10 +39,10 @@ Name: "startup"; Description: "{cm:Startup}"; Flags: unchecked
 [Files]
 Source: "{#Payload}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs
 [Icons]
-Name: "{group}\FlowDPI 0.9.2 Fix 3"; Filename: "{app}\FlowDPI\FlowDPI.exe"
-Name: "{autodesktop}\FlowDPI 0.9.2 Fix 3"; Filename: "{app}\FlowDPI\FlowDPI.exe"; Tasks: desktopicon
+Name: "{group}\FlowDPI 1.0.0 RC 1"; Filename: "{app}\FlowDPI\FlowDPI.exe"
+Name: "{autodesktop}\FlowDPI 1.0.0 RC 1"; Filename: "{app}\FlowDPI\FlowDPI.exe"; Tasks: desktopicon
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FlowDPI-092-Fix3"; ValueData: """{app}\FlowDPI\FlowDPI.exe"""; Tasks: startup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FlowDPI-100-RC1"; ValueData: """{app}\FlowDPI\FlowDPI.exe"""; Tasks: startup; Flags: uninsdeletevalue
 [Code]
 procedure InitializeWizard;
 begin

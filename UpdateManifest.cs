@@ -2,7 +2,7 @@ namespace Flow;
 
 static class UpdateManifest
 {
-    internal static readonly Version Current=new(0,9,2);
+    internal static readonly Version Current=new(1,0,0);
     // Supplied by the maintainer at build time. Never trust a key delivered by the feed.
     internal static string? Pin=>System.Reflection.CustomAttributeExtensions
         .GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(UpdateManifest).Assembly)

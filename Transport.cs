@@ -5,6 +5,24 @@ namespace Flow;
 
 record Transport(bool? Tcp, bool? Tls)
 {
+    public static async Task<bool> UdpLoopback(CancellationToken cancel)
+    {
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(3000);
+        try {
+            using var server=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+            using var client=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
+            client.Connect((IPEndPoint)server.Client.LocalEndPoint!);
+            var nonce=RandomNumberGenerator.GetBytes(16);
+            await client.SendAsync(nonce,limit.Token);
+            var req=await server.ReceiveAsync(limit.Token);
+            if(!req.RemoteEndPoint.Equals(client.Client.LocalEndPoint))return false;
+            await server.SendAsync(req.Buffer,req.RemoteEndPoint,limit.Token);
+            return (await client.ReceiveAsync(limit.Token)).Buffer.SequenceEqual(nonce);
+        }
+        catch(SocketException) { return false; }
+        catch(OperationCanceledException) when (!cancel.IsCancellationRequested) { return false; }
+    }
     public static async Task<bool> Resolve(string host, CancellationToken cancel)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);

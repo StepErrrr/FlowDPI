@@ -1,6 +1,6 @@
 # Release security / Безопасность выпуска
 
-[Distribution review, signatures and Windows warnings / Лицензии, подписи и предупреждения Windows](RELEASE-SECURITY.md)
+[Distribution review, signatures and Windows warnings / Лицензии, подписи и предупреждения Windows](THIRD_PARTY_NOTICES.md)
 
 The included RC 1 executables are unsigned. The SHA-256 list checks file identity when obtained from a trusted source. It does not authenticate the publisher. Keep Defender and UAC enabled. Never restore quarantined dependencies. Report suspected security issues privately to the maintainer. Omit credentials, session tokens and identifying network logs.
 
@@ -10,11 +10,11 @@ The following versioned notes are historical. Ниже приведены све
 
 # FlowDPI · Security review / Проверка безопасности
 
-## 0.9.2 Validation · authenticated updates / проверка обновлений
+## 1.0.0 RC 1 · authenticated updates / проверка обновлений
 
 This build is unsigned. The updater is disabled unless the maintainer embeds a trusted RSA public key as the build property UpdatePublicKey (Base64 SPKI, at least 3072 bits). Never acquire the trust anchor from the package or release feed. Maintain the private key offline. Stable manifests use UTF-8 JSON signed over the exact bytes with RSA-PSS / SHA-256. The detached .sig contains binary signature bytes. Version and platform, filename, origin and SHA-256 must match. Only a higher stable version may be saved by explicit request. No downloaded program is started automatically.
 
-Пример имени для будущего стабильного выпуска — FlowDPI-1.0.0-win-x64.json и .json.sig в теге v1.0.0. Обязательные поля схемы 1 — schema, channel (stable), version, platform (win-x64), installer (FlowDPI-1.0.0-x64.exe), sha256 (строчные шестнадцатеричные символы). Ключ задаётся при сборке, отдельно от канала доставки. Проверочный манифест с каналом validation не принимается для установки. Пока нет доверенного ключа, обновления отключены. База 0.9.2 изолирована от предыдущих версий.
+Пример имени для будущего стабильного выпуска — FlowDPI-1.0.1-win-x64.json и .json.sig в теге v1.0.1. Обязательные поля схемы 1 — schema, channel (stable), version, platform (win-x64), installer (FlowDPI-1.0.1-x64.exe), sha256 (строчные шестнадцатеричные символы). Ключ задаётся при сборке, отдельно от канала доставки. Проверочный манифест с каналом validation не принимается для установки. Пока нет доверенного ключа, обновления отключены. База RC 1 изолирована от предыдущих версий.
 
 ## 0.8.0 Preview · обновление и откат
 
@@ -91,3 +91,7 @@ The v72.13 tag resolved to 87e058624c72863db53bdaf7fb6f16576dddb6ab in both the 
 The Zapret adapter returns Quarantined even on a machine with files installed. Profile strings are restricted identifiers supplied only by compiled adapters. Session cleanup failure locks out another start. Unknown driver readiness, known conflicts and invalid dependencies are rejected before initialization. Future adapters still require a separately reviewed authorization boundary, route verification, independent crash containment, privacy review and signed release provenance. The data format does not protect against local manipulation. History may rank eligible plans but cannot authorize them.
 
 [Engine review](ENGINE_COMPARISON.md) covers the four projects, tagged build workflow, signatures, dependencies and limits of a clean source rebuild. A private VM build is a possible audit experiment only after incident review. It is not approval to use the blocked software.
+
+### RC 1
+FlowDPI.exe and Setup are unsigned. Windows may show an unknown publisher or a [SmartScreen warning](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). SHA-256 checks integrity against a trusted list. It does not identify a publisher. This build has no production manifest key and rejects online updates. Use separate installations for rollback.
+Установщик и приложение без Authenticode. Самоподписанный сертификат не даёт публичного доверия. Бесплатный [SignPath Foundation](https://signpath.org/terms) требует подходящей открытой лицензии и проверки проекта. Текущий LICENSE этого не предусматривает. Подпись манифеста обновления проверяется отдельно. Не обходите предупреждения защиты.

@@ -1,3 +1,6 @@
+## 1.0.0-rc.1
+Isolated user data, matching installer and app sign-in setting, opaque backdrop option, concurrent manual checks and a local UDP echo check. No ALT12 rule changes.
+Отдельная база, единый автозапуск, непрозрачный фон и параллельная ручная диагностика с локальной проверкой UDP. Правила ALT12 сохранены.
 # 0.9.2 Fix 3
 
 Parallel diagnostics, bounded recovery and separate service results. При частичном доступе ALT12 сохраняется. Повторные запросы ограничены, время операций фиксируется локально.

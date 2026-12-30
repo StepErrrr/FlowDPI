@@ -236,8 +236,8 @@ static class KitConsole
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)){AutoFlush=true});
             Console.SetIn(new StreamReader(Console.OpenStandardInput()));
         }
-        if(!offline)Console.Title="FlowDPI 0.9.2";
-        Console.WriteLine("FlowDPI 0.9.2 • "+KitWorker.Label+" • без PowerShell");
+        if(!offline)Console.Title="FlowDPI 1.0.0";
+        Console.WriteLine("FlowDPI 1.0.0 • "+KitWorker.Label+" • без PowerShell");
         try{
             if(KitSystem.Admin||new DriveInfo(Path.GetPathRoot(AppDir)!).DriveType!=DriveType.Fixed)
                 throw new IOException("Скопируйте папку на локальный диск и запустите без прав администратора.");

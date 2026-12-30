@@ -1,4 +1,2 @@
-# FlowDPI 0.9.2 Validation
-- Branch validation/0.9.2 based on 372a323. Separate app, installer and profile directory.
-- KitConsole records assembly version and SHA-256 before preflight. KitWorker and ALT12 unchanged.
-- 30 targeted checks passed including 0.9.1 fixture migration. See QA.md and the separate QA-RU.md for release gates.
+# FlowDPI 1.0.0-rc.1
+release/1.0.0-rc.1 from Fix 3 snapshot 799325c. 62 targeted checks passed. See QA-RU.md for packaging results. Pending real elevated session, long soak, Windows transitions and production signing. Build instructions in README.md. ALT12 pinned in KitWorker.cs. See INSTALL.md for rollback.

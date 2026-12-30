@@ -1,4 +1,4 @@
-FlowDPI 0.9.2 Fix 3 · StepErrrr
+FlowDPI 1.0.0 RC 1 · StepErrrr
 
 Optional external package, provided separately by the user
 Flowseal zapret-discord-youtube 2.0.0 © 2024–2026 Flowseal (MIT), general.bat with the official YouTube rule from general (ALT12).bat, lists and Lua. https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0

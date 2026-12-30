@@ -40,7 +40,7 @@ $files | Sort-Object FullName -CaseSensitive -Culture en-US | ForEach-Object {
     "$((Get-FileHash -LiteralPath $_.FullName).Hash)  $relative"
 } | Set-Content "$payload\MANIFEST.sha256" -Encoding utf8
 New-Item $dist -ItemType Directory -Force | Out-Null
-$name=if($DiagnosticOnly){'FlowDPI-0.9.2-fix.3-diagnostics-win-x64.zip'}else{'FlowDPI-0.9.2-fix.3-win-x64.zip'}
+$name=if($DiagnosticOnly){'FlowDPI-1.0.0-rc.1-diagnostics-win-x64.zip'}else{'FlowDPI-1.0.0-rc.1-win-x64.zip'}
 if($smart){
     Copy-Item START.cmd,START-HERE-RU.txt -Destination $stage
     # Keep the optional third-party archive external to all distribution artifacts.

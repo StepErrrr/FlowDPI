@@ -44,6 +44,7 @@ partial class Shell
                 Text(s, "YouTube", 19, Accent, true);
                 Row(s, "DNS   /   CDN DNS", Answer(a?.TubeDns) + "   /   " + Answer(a?.CdnDns));
                 Row(s, "TCP 443   /   TLS", Answer(youtube?.Tcp) + "   /   " + Answer(youtube?.Tls));
+                Row(s, L("UDP · loopback only", "UDP · только локально"), Answer(udp));
                 Row(s, "HTTP/3 · QUIC", quic == false ? L("Unconfirmed", "Не подтверждено") : Answer(quic));
                 Row(s, L("Website", "Сайт"), Answer(a?.Tube));
                 Row(s,"oEmbed API",Answer(a?.OEmbed));
@@ -102,7 +103,7 @@ partial class Shell
                     }
                     if(active==null)Button(s,L("Delete network ","Удалить сеть ")+"#"+network[..6],()=>{
                         if(active==null&&MessageBox.Show(L("Delete its history?","Удалить историю этой сети?"),Title,MessageBoxButton.YesNo)==MessageBoxResult.Yes){
-                            prefs.Log.RemoveAll(x=>x.Id==network);prefs.Readings.RemoveAll(x=>x.Network==network);if(core.Id==network){core.Last=null;cdn=null;media=null;discord=youtube=null;quic=null;}Save();Draw();
+                            prefs.Log.RemoveAll(x=>x.Id==network);prefs.Readings.RemoveAll(x=>x.Network==network);if(core.Id==network){core.Last=null;cdn=null;media=null;discord=youtube=null;udp=quic=null;}Save();Draw();
                         }
                     });
 
@@ -111,7 +112,7 @@ partial class Shell
                 {
                     if (MessageBox.Show(L("Clear local observations?", "Удалить локальную историю?"), Title, MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                     {
-                        prefs.Log.Clear();prefs.Readings.Clear(); prefs.Salt = new Memory().Salt; core.Id = ""; core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null; Save(); Draw();
+                        prefs.Log.Clear();prefs.Readings.Clear(); prefs.Salt = new Memory().Salt; core.Id = ""; core.Last = null; discord = youtube = null; udp=quic=null;cdn=null;media=null; Save(); Draw();
                     }
                 });
                 else Text(p, L("Stop monitoring to clear data.", "Для удаления остановите мониторинг."));
@@ -212,16 +213,21 @@ partial class Shell
                     var ck = new CheckBox { Content = name, IsChecked = value, Foreground = Ink, FontSize = 15, Margin = new(0, 9, 0, 9) };
                     ck.Click += (_, _) => { apply(ck.IsChecked == true); Save(); Draw(); }; s.Children.Add(ck);
                 }
+                Option(L("Opaque background", "Непрозрачный фон"), prefs.Opaque, v => { prefs.Opaque=v; Theme(); });
                 Option(L("Reduce motion", "Уменьшить движение"), prefs.Still, v => prefs.Still = v);
                 Option(L("Minimize to tray", "Сворачивать в трей"), prefs.Tray, v => prefs.Tray = v);
-                Option(L("Launch at Windows sign-in", "Запускать при входе в Windows"), Registry.GetValue("HKEY_CURRENT_USER\\" + Startup, "FlowDPI", null) != null, v =>
+                const string startupName = "FlowDPI-100-RC1";
+                string command = "\"" + Environment.ProcessPath + "\"";
+                Option(L("Launch at Windows sign-in", "Запускать при входе в Windows"), string.Equals(Registry.GetValue("HKEY_CURRENT_USER\\" + Startup, startupName, null) as string, command, StringComparison.OrdinalIgnoreCase), v =>
                 {
                     using var k = Registry.CurrentUser.CreateSubKey(Startup);
-                    if (v) k.SetValue("FlowDPI", "\"" + Environment.ProcessPath + "\""); else k.DeleteValue("FlowDPI", false);
+                    if (v) k.SetValue(startupName, command);
+                    else if (string.Equals(k.GetValue(startupName) as string, command, StringComparison.OrdinalIgnoreCase))
+                        k.DeleteValue(startupName, false);
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.9.2 Fix 3");
+                Row(s, L("Current version", "Версия"), "1.0.0 RC 1");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if(string.IsNullOrEmpty(UpdateManifest.Pin))
                     Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
@@ -239,7 +245,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.9.2 Fix 3", 23, Accent, true);
+                Text(s, "FlowDPI    1.0.0 RC 1", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -453,7 +459,7 @@ partial class Shell
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.2");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/1.0.0");
             if (!download)
             {
                 asset = null; notes = "";

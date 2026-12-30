@@ -49,7 +49,7 @@ class Probes
     static readonly HttpClient client = new(new SocketsHttpHandler { UseProxy=false, AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.Zero }) { MaxResponseContentBufferSize = 65536, Timeout = TimeSpan.FromSeconds(7) };
 #endif
 #if !FLOW_TESTS
-    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.2");
+    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/1.0.0");
 #endif
     static async Task<int?> Check(string url, CancellationToken token,HttpClient http,Action timeout,Action<string> failure)
     {
@@ -171,7 +171,7 @@ class Probes
         handler.SslOptions.RemoteCertificateValidationCallback=Lab.Validate;
 #endif
         using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(7),MaxResponseContentBufferSize=65536};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.2");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/1.0.0");
         return await Collect(http,proxy,t);
     }
     static async Task<Sample> Collect(HttpClient http,IWebProxy? proxy,CancellationToken token)
@@ -278,6 +278,7 @@ class Memory
     public string ProxyHost{get;set;}="127.0.0.1";
     public int ProxyPort{get;set;}=1080;
     public bool Tray { get; set; }
+    public bool Opaque { get; set; }
     public bool Still { get; set; }
     // Local Windows route lookups only. No sockets or external probes.
     [DllImport("iphlpapi.dll")]
