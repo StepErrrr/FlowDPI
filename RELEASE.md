@@ -1,14 +1,13 @@
-# FlowDPI 1.0.0-rc.1 · StepErrrr
-Draft only / Черновик. Windows 10/11 x64. No publication authorized.
+# FlowDPI 1.0.0 Stable
 
-Independent RC installation and profile storage. Sign-in settings now match setup. Manual diagnostics run independent checks together. Local UDP echo tests the PC only. Protected ALT12 unchanged. See README.md for one-time external Flowseal import and INSTALL.md for rollback.
+**Черновик · Draft** — StepErrrr · Windows 10 (1809+) / 11 x64. Stable ещё не выпущен. Release checks are incomplete.
 
-Отдельная установка и база RC. Настройка автозапуска согласована с установщиком. Независимые ручные проверки выполняются одновременно. Проверка UDP ограничена этим ПК. ALT12 сохранён. Для первого импорта см. README.md, для отката INSTALL.md.
+## Русский
+FlowDPI сначала проверяет прямой доступ. Для запуска ALT12 нужен оригинальный [архив Flowseal 2.0.0](https://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0) и отдельное подтверждение Windows. Архив импортируется один раз через настройки. ByeDPI доступен вручную. Профили хранятся локально.
 
-Unsigned / Без подписи издателя. Online updates disabled / Обновления отключены.
-Planned assets after approval
-- FlowDPI-1.0.0-rc.1-setup-win-x64.exe
-- FlowDPI-1.0.0-rc.1-win-x64.zip
-- FlowDPI-1.0.0-rc.1-source.zip
-- SHA256SUMS.txt, QA-RU.md and license notices.
-External engine ZIP and user data excluded.
+Установщик работает для текущего пользователя. Portable распакуйте в отдельную папку и откройте START.cmd. Сравните SHA-256 с доверенной копией списка. Приложение и установщик RC1 без подписи издателя. Не отключайте защиту. Доступность сайта не подтверждает воспроизведение видео или работу голоса. Совместимость зависит от сети.
+
+## English
+FlowDPI checks direct access first. ALT12 requires a one-time import of the original [Flowseal 2.0.0 archive](https://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0) in Settings and separate Windows approval at startup. ByeDPI is optional and manual. Profiles stay local.
+
+Use the per-user installer or extract Portable into a new directory and open START.cmd. Compare SHA-256 against a trusted list. The RC1 app and installer are unsigned. Keep security protections enabled. Website access does not verify video playback or voice. Compatibility varies by network.

@@ -47,3 +47,6 @@ Profiles and recent observations stay in a private local SQLite file. The app co
 Windows x64, PowerShell 7, .NET SDK 10.0.405. In a clean source tree run `./build.ps1 -Integration -SmartArchive <absolute-path-to-Flowseal-2.0.0.zip>`. The archive is required for verification and excluded from distribution. Build the installer from the same staging tree with Inno Setup 7.1.1 using `ISCC.exe Setup.iss`. Use a separate clean tree for each build.
 
 [Installation and troubleshooting / Установка и устранение неполадок](INSTALL.md) · [Security / Безопасность](SECURITY.md) · [Changes / Изменения](CHANGELOG.md) · [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Интерфейс RC1 / RC1 preview
+[Русский · светлая тема](https://github.com/StepErrrr/FlowDPI/blob/release/1.0.0-stable/screenshots/rc1-ru.png) · [English · dark theme](https://github.com/StepErrrr/FlowDPI/blob/release/1.0.0-stable/screenshots/rc1-en.png)
