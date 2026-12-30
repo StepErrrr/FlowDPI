@@ -1,1 +1,1 @@
-release/1.0.0-preparation from v0.9.2-rc.1. Stable blocked. See RELEASE-CHECKLIST.md and QA-RU.md.
+FlowDPI 1.0.0-rc.1 from 799325c. See QA-RU.md and RELEASE-CHECKLIST.md. Unpublished.

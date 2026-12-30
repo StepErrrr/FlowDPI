@@ -1,19 +1,14 @@
-# FlowDPI 1.0.0 · Unpublished draft / Неопубликованный черновик
+# FlowDPI 1.0.0-rc.1 · StepErrrr
+Draft only / Черновик. Windows 10/11 x64. No publication authorized.
 
-Windows x64 · StepErrrr · English and Russian
+Independent RC installation and profile storage. Sign-in settings now match setup. Manual diagnostics run independent checks together. Local UDP echo tests the PC only. Protected ALT12 unchanged. See README.md for one-time external Flowseal import and INSTALL.md for rollback.
 
-FlowDPI checks direct access first and offers ALT12 when needed. The external Flowseal archive is separate. Starting WinDivert requires explicit approval. The existing user confirmed YouTube and Discord without a VPN on one network. HTTP/3 failed in earlier tests. RC 1 requires manual migration.
+Отдельная установка и база RC. Настройка автозапуска согласована с установщиком. Независимые ручные проверки выполняются одновременно. Проверка UDP ограничена этим ПК. ALT12 сохранён. Для первого импорта см. README.md, для отката INSTALL.md.
 
-FlowDPI сначала проверяет прямой доступ. При необходимости можно включить ALT12. Архив Flowseal предоставляется отдельно. Для запуска WinDivert требуется явное подтверждение. Пользователь подтвердил YouTube и Discord без VPN на одной сети. В ранних проверках HTTP/3 не прошёл. С RC 1 потребуется ручной переход.
-
-## Planned assets / Планируемые файлы
-Tag v1.0.0 is reserved in this draft only. Тег не создан. Файлы RC 1 не загружать как 1.0.0.
-
-- FlowDPI-1.0.0-x64.exe
-- FlowDPI-1.0.0-win-x64.zip
-- FlowDPI-1.0.0-source.zip
-- FlowDPI-1.0.0-win-x64.json
-- FlowDPI-1.0.0-win-x64.json.sig
-- SHA256SUMS.txt
-
-Use the exact installer name above. Generate the manifest only from the final signed installer. Sign its exact UTF-8 bytes with the offline publisher key as specified in SECURITY.md. Do not distribute private keys or the external reference archive.
+Unsigned / Без подписи издателя. Online updates disabled / Обновления отключены.
+Planned assets after approval
+- FlowDPI-1.0.0-rc.1-setup-win-x64.exe
+- FlowDPI-1.0.0-rc.1-win-x64.zip
+- FlowDPI-1.0.0-rc.1-source.zip
+- SHA256SUMS.txt, QA-RU.md and license notices.
+External engine ZIP and user data excluded.
