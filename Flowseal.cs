@@ -1,0 +1,142 @@
+namespace Flow;
+
+// Only the explicit UI trial can create a worker. Normal adapter operations can
+// attach to a ready worker but cannot elevate or promote a trial to known-good.
+sealed class Flowseal : IEngine
+{
+    internal static readonly Plan Trial = new("flowseal","general",3);
+    internal const string ZipHash="D684DD566FF286A4C4FC5615E06455058859F01E98142E2853468A9509AC3D70";
+#if NATIVE_KIT
+    public static bool Installed => true;
+#else
+    const string ScriptHash="6FADEE7826A45A752205E169DEEC20DBA333AA2E17DEF3E18D3AD553EA7C7D1B";
+    static string Script => Path.Combine(AppContext.BaseDirectory,"trial","Test-Flowseal.ps1");
+    public static bool Installed => File.Exists(Script);
+#endif
+    public Capabilities Capabilities { get; } = new(Trial.Adapter,3,[Trial.Profile],true,true);
+    public string? Archive { get; private set; }
+    public bool Blocked { get; private set; }
+    Process? worker;
+    EventWaitHandle? ready,stop,dirty;
+    public Fault Detect() => Blocked ? Fault.Cleanup : Archive==null ? Fault.Missing :
+        Healthy() ? Fault.None : Fault.DriverMissing;
+    public Fault Validate(Plan p) => p==Trial ? Fault.None : Fault.Unsupported;
+    public AdapterReport Diagnostics() => new(Detect(),null,false,Healthy());
+    public bool Healthy() => worker is { HasExited:false } && ready!.WaitOne(0) && dirty!.WaitOne(0);
+    public Task Initialize(Plan p,CancellationToken t) => Start(p,t);
+    public Task Start(Plan p,CancellationToken t)
+    {
+        t.ThrowIfCancellationRequested();
+        if(p!=Trial || !Healthy())throw new EngineException(Fault.DriverMissing);
+        return Task.CompletedTask;
+    }
+    public Task<Sample> Measure(Func<CancellationToken,Task<Sample>> direct,CancellationToken t)
+        => throw new EngineException(Fault.Unsupported);
+
+    internal static FileStream LockFile(string path,string expected)
+    {
+        if(!Path.IsPathFullyQualified(path) || path.Length>245 || path[1]!=':' ||
+           new DriveInfo(path[..3]).DriveType!=DriveType.Fixed ||
+           File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new EngineException(Fault.Integrity);
+        var file=File.OpenRead(path);
+        try{
+            if(file.Length>2000000 || Convert.ToHexString(SHA256.HashData(file))!=expected)
+                throw new EngineException(Fault.Integrity);
+            return file;
+        }catch{file.Dispose();throw;}
+    }
+    public void Configure(string path)
+    {
+        if(worker!=null || Blocked)throw new EngineException(Fault.Conflict);
+        if(!path.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))throw new EngineException(Fault.Arguments);
+#if !NATIVE_KIT
+        using var script=LockFile(Script,ScriptHash);
+#endif
+        using var zip=LockFile(path,ZipHash);
+        Archive=path;
+    }
+    internal static ProcessStartInfo Request(string archive,string id)
+    {
+#if NATIVE_KIT
+        var psi=new ProcessStartInfo(Environment.ProcessPath!){WorkingDirectory=Environment.SystemDirectory,UseShellExecute=true,Verb="runas"};
+        foreach(var arg in new[]{"--flowseal-session",archive,id,Environment.ProcessId.ToString()})
+#else
+        var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe")){
+            WorkingDirectory=Environment.SystemDirectory,UseShellExecute=true,Verb="runas",
+            WindowStyle=ProcessWindowStyle.Hidden };
+        foreach(var arg in new[]{"-NoProfile","-NonInteractive","-File",Script,"-Archive",archive,"-SessionId",id,"-ParentId",Environment.ProcessId.ToString()})
+#endif
+            psi.ArgumentList.Add(arg);
+        return psi;
+    }
+    public async Task Prepare(CancellationToken t)
+    {
+        t.ThrowIfCancellationRequested();
+        if(worker!=null || Blocked || Archive==null)throw new EngineException(Fault.Conflict);
+#if !NATIVE_KIT
+        using var script=LockFile(Script,ScriptHash);
+#elif !FLOW_TESTS
+        if(KitSystem.Admin || !KitSystem.Physical(out _) || !KitSystem.Defender())throw new EngineException(Fault.Conflict);
+#endif
+        using var zip=LockFile(Archive,ZipHash);
+        string id=Guid.NewGuid().ToString("N");
+        EventWaitHandle Signal(string name)=>new(false,EventResetMode.ManualReset,@"Local\FlowDPI-"+id+"-"+name);
+        ready=Signal("ready");stop=Signal("stop");dirty=Signal("dirty");
+        var psi=Request(Archive,id);
+#if FLOW_TESTS
+        // Never allow a test build to invoke runas.
+        psi=new ProcessStartInfo(Environment.ProcessPath!,"--test --trial-stub "+id){UseShellExecute=false,CreateNoWindow=true};
+#endif
+        try{worker=await Task.Run(()=>Process.Start(psi),t) ?? throw new EngineException(Fault.Worker);}
+        catch(System.ComponentModel.Win32Exception e) when(e.NativeErrorCode==1223){throw new OperationCanceledException();}
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(t);
+        limit.CancelAfter(TimeSpan.FromSeconds(35));
+        try{
+            while(!Healthy()){
+                if(worker.HasExited)throw new EngineException(Fault.Worker);
+                await Task.Delay(150,limit.Token);
+            }
+        }catch(OperationCanceledException) when(!t.IsCancellationRequested){throw new EngineException(Fault.Timeout);}
+    }
+    public async Task Wait(CancellationToken t)
+    {
+        var child=worker!;
+        await child.WaitForExitAsync(t);
+        if(child.ExitCode!=0)throw new EngineException(Fault.Worker);
+    }
+    public async Task Stop()
+    {
+        stop?.Set();
+        if(worker!=null){
+            try{await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(35));}
+            catch{Blocked=true;throw new EngineException(Fault.Cleanup);}
+        }
+    }
+    public Task Cleanup()
+    {
+        if(Blocked || worker is { HasExited:false } || dirty?.WaitOne(0)==true){
+            Blocked=true;throw new EngineException(Fault.Cleanup);
+        }
+        worker?.Dispose();worker=null;
+        ready?.Dispose();ready=null;stop?.Dispose();stop=null;dirty?.Dispose();dirty=null;
+        return Task.CompletedTask;
+    }
+}
+
+partial class Core
+{
+    public async Task TrialRun(Flowseal trial,CancellationToken t)
+    {
+        if(Stage!=Stage.Idle)throw new EngineException(Fault.Conflict);
+        try{
+            await trial.Prepare(t);
+            await session.Start(Flowseal.Trial,t);
+            report(Phase.Test,"trial");
+            await trial.Wait(t);
+        }finally{
+            if(Stage==Stage.Idle){try{await trial.Stop();}finally{await trial.Cleanup();}}
+            else await session.Stop();
+        }
+    }
+}
