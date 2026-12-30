@@ -86,7 +86,22 @@ static class KitSystem
         foreach(var item in items)item.Dispose();
         return items.Length;
     }
-    public static bool Staged()=>Directory.EnumerateDirectories(Root,"FlowDPI-Test-*").Any();
+    internal static bool InactiveStage(string dir,string? archive=null){
+        const string prefix="FlowDPI-Test-";
+        string name=Path.GetFileName(dir);
+        if(!name.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||!Guid.TryParseExact(name[prefix.Length..],"N",out _))return false;
+        try{
+            if(File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint))return false;
+            foreach(var key in new[]{"ready","dirty","stop","renew"}){
+                if(EventWaitHandle.TryOpenExisting(@"Local\FlowDPI-"+name[prefix.Length..]+"-"+key,out var signal)){
+                    signal.Dispose();return false;
+                }
+            }
+            return !Directory.EnumerateFileSystemEntries(dir).Any()||KitWorker.KnownLeftovers(dir,archive??Flowseal.PackagePath);
+        }catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException){return false;}
+    }
+    internal static IEnumerable<string> Stages()=>Directory.EnumerateDirectories(Root,"FlowDPI-Test-*");
+    public static bool Staged()=>Stages().Any(dir=>!InactiveStage(dir));
     public static (string Name,string Path,string State)[] Drivers(){
         var result=new List<(string,string,string)>();
         foreach(dynamic row in Query(@"root\cimv2","SELECT Name,PathName,State FROM Win32_SystemDriver WHERE Name LIKE 'WinDivert%'")){
@@ -115,6 +130,25 @@ static class KitSystem
         }
         return rows.Select(p=>new{pid=p.Key,app=procs[p.Key],tunnelTcp=p.Value[0],otherTcp=p.Value[1],unknownTcp=p.Value[2],udpBinds=p.Value[3]}).ToArray();
     }
-    public static bool Free()=>Count("ciadpi")+Count("winws2")+Count("winws")==0&&Drivers().Length==0&&!Staged();
+    internal static Fault Occupancy(int processes,(string Name,string Path,string State)[] drivers,bool staged){
+        if(drivers is [{State:"Running"} d]&&processes>0&&
+           d.Path.StartsWith(Root+@"\FlowDPI-Test-",StringComparison.OrdinalIgnoreCase)&&
+           d.Path.EndsWith(@"\bin\WinDivert64.sys",StringComparison.OrdinalIgnoreCase)&&KitConsole.Ready(d.Path))return Fault.Busy;
+        if(drivers.Length!=0)return drivers.All(d=>d.State=="Stopped")?Fault.StaleDriver:Fault.OtherDriver;
+        if(processes!=0)return Fault.FilterProcess;
+        return staged?Fault.OldStage:Fault.None;
+    }
+    internal static Fault Occupancy(){
+        var known=Occupancy(Count("ciadpi")+Count("winws2")+Count("winws"),Drivers(),false);
+        return known!=Fault.None?known:Staged()?Fault.OldStage:Fault.None;
+    }
+    public static bool Free()=>Occupancy()==Fault.None;
+    internal static Fault Preflight(out int index){
+        index=0;
+        if(LinkCheck.State()==TunnelState.Detected||Count("incy")!=0)return Fault.Tunnel;
+        if(!Physical(out index))return Fault.Route;
+        if(!Defender())return Fault.Protection;
+        return Occupancy();
+    }
 }
 #endif

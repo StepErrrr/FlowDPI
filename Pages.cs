@@ -132,21 +132,28 @@ partial class Shell
                 break;
             case 4:
                 Text(s,L("Advanced settings","Расширенные настройки"),17,Ink,true);
-                Button(s,L("Manual ByeDPI · SOCKS5","Ручной режим ByeDPI · SOCKS5"),()=>{
+                Button(s,L("ByeDPI · manual · experimental","ByeDPI · вручную · эксперимент"),()=>{
                     page=0;Choose(true);
                 },prefs.UseProxy).IsEnabled=active==null&&proxy.Detect()==Fault.None;
                 if(Flowseal.Installed){
 #if NATIVE_KIT
                     Text(s,"Flowseal 2.0.0 · "+KitWorker.Label,17,Ink,true);
+                    Text(s,AltStatus,14,Soft);
+                    if(phase==Phase.Error||note=="ApprovalCancelled")Text(s,Note,14,Soft);
 #else
                     Text(s,"Flowseal 2.0.0 · general",17,Ink,true);
 #endif
                     Text(s,L("5 min · WinDivert · physical adapter · TCP/UDP including QUIC. May affect other apps. Stop before switching engines.",
                         "5 мин · WinDivert · физический адаптер · TCP/UDP и QUIC. Может затронуть другие приложения. Перед сменой движка остановите тест."),14,Soft);
-                    if(trial.Archive!=null)Text(s,L("Verified ZIP · ","Проверен ZIP · ")+Path.GetFileName(trial.Archive),14,Accent);
+                    if(trial.Archive!=null)Text(s,L("Verified package · ","Пакет проверен · ")+Path.GetFileName(trial.Archive),14,Accent);
+                    else {
+                        Text(s,PackageMessage(),14,Soft);
+                        Text(s,L("Official release → Source code (zip)","Официальный выпуск → Source code (zip)")+
+                            "\nhttps://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0",13,Soft);
+                    }
                     var actions=Stack(s,true);
                     bool idle=active==null&&!trial.Blocked&&core.Stage==Stage.Idle;
-                    Button(actions,L("Choose ZIP","Выбрать ZIP"),PickArchive).IsEnabled=idle;
+                    Button(actions,L("Import ZIP","Импорт ZIP"),PickArchive).IsEnabled=idle&&!kitSession;
                     if(trialRunning)Button(actions,ActionName,()=>Toggle());
                     else Button(actions,L("Start trial (UAC)","Начать тест (UAC)"),()=>RunTrial(false)).IsEnabled=idle&&trial.Archive!=null;
                     if(trialRunning&&trial.Healthy()){
@@ -214,7 +221,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.9.2 Validation");
+                Row(s, L("Current version", "Версия"), "0.9.2 Fix 3");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if(string.IsNullOrEmpty(UpdateManifest.Pin))
                     Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
@@ -232,7 +239,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.9.2 Validation", 23, Accent, true);
+                Text(s, "FlowDPI    0.9.2 Fix 3", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -290,21 +297,38 @@ partial class Shell
 #if NATIVE_KIT
     internal void OpenKit(){
         kitSession=true;
-        trial.Configure(KitConsole.Archive);
+        if(!trial.Discover(KitConsole.Archive))throw new EngineException(trial.PackageFault);
         page=4;
     }
 #endif
     bool kitSession=false;
+    string PackageMessage(){
+#if NATIVE_KIT
+        if(trial.PackageFault==Fault.Integrity)return L("Flowseal package damaged. Import the original 2.0.0 ZIP.","Пакет Flowseal повреждён. Импортируйте оригинальный ZIP 2.0.0.");
+        if(trial.PackageFault==Fault.Conflict)return L("Cannot access the Flowseal engine folder.","Нет доступа к папке движка Flowseal.");
+#endif
+        return L("ALT12 missing. Import the Flowseal 2.0.0 source ZIP once.","ALT12 не установлен. Один раз импортируйте исходный ZIP Flowseal 2.0.0.");
+    }
     void PickArchive()
     {
-        var picker=new Microsoft.Win32.OpenFileDialog{Filter="Flowseal 2.0.0|*.zip",CheckFileExists=true};
+        var picker=new Microsoft.Win32.OpenFileDialog{Title=L("Select Flowseal 2.0.0 source ZIP","Выберите исходный ZIP Flowseal 2.0.0"),Filter="Flowseal 2.0.0|*.zip",CheckFileExists=true};
         if(picker.ShowDialog(this)!=true || active!=null)return;
         try{
+#if NATIVE_KIT
+            trial.Import(picker.FileName);
+            if(note=="needArchive")Status(Phase.Limited,"approveAlt");
+#else
             trial.Configure(picker.FileName);
             if(note=="needArchive")Status(Phase.Off);
+#endif
             else Draw();
         }
-        catch{System.Windows.MessageBox.Show(L("Trial files failed verification.","Файлы теста не прошли проверку."));}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException){
+            System.Windows.MessageBox.Show(e is not (EngineException or InvalidDataException)
+                ?L("Cannot read the ZIP or save it under LocalAppData.","Не удаётся прочитать ZIP или сохранить его в LocalAppData.")
+                :L("Expected the original Flowseal 2.0.0 source ZIP on a local disk. Checksum or content mismatch.",
+                   "Нужен оригинальный ZIP Flowseal 2.0.0 на локальном диске. Не совпала контрольная сумма или содержимое."));
+        }
     }
     async void RunTrial(bool smart)
     {
@@ -318,30 +342,47 @@ partial class Shell
         measuredViaProxy=false;
         async Task Observe(CancellationToken t){
             observing=true;
+            int retries=0;
             while(true){
-                var ok=await core.SmartMeasure(t);
-                if(Core.SmartChoice(core.Current,ok,true)==Plan.Direct){
-                    if(!core.BeginAltRecovery()){rollback=true;return;}
-                    await Task.Delay(TimeSpan.FromSeconds(5),t);
-                    ok=await core.SmartMeasure(t,RepairCause.ServiceFailure);
-                    if(ok!=true){rollback=true;return;}
-                }
-                if(ok==true)trial.Renew();
-                Status(ok==true?Phase.Online:Phase.Limited,ok==true?"altMeasured":"trial");
-                await change.WaitAsync(TimeSpan.FromSeconds(ok==true?core.SmartDelay():60),t);
+                var ok=await core.AltHealth(t);
+                t.ThrowIfCancellationRequested();
+                if(ok==false){Status(Phase.Stopping);rollback=true;return;}
+                if(!trial.Healthy())throw new EngineException(Fault.Exited);
+                bool partial=core.Last?.Partial==true;
+                if(ok==true||partial)trial.Renew();
+                if(ok==true)retries=0;
+                Status(ok==true?Phase.Online:Phase.Limited,ok==true?"altMeasured":partial?"partial":"possible");
+                int delay=ok==true?core.SmartDelay():Core.RetrySeconds(retries);
+                if(ok!=true)retries=Math.Min(2,retries+1);
+                await change.WaitAsync(TimeSpan.FromSeconds(delay),t);
             }
         }
         core.Last=null;
         Fault error=Fault.None;
         try{
+            trial.SetState(AltState.Starting);
             Status(Phase.Initializing,"trial");
+#if NATIVE_KIT
+            if(!File.Exists(trial.Archive)){
+                trial.Discover(KitConsole.Archive);
+                if(trial.Archive==null)throw new EngineException(Fault.Missing);
+            }
+#endif
             if(smart){
-                if(network.Length==0||prefs.Network()!=network||LinkCheck.State()!=TunnelState.NotDetected)
-                    throw new EngineException(Fault.Conflict);
+                await Task.Run(()=>{
+                    var link=LinkCheck.State();
+                    if(link==TunnelState.Detected)throw new EngineException(Fault.Tunnel);
+                    if(network.Length==0||prefs.Network()!=network||link!=TunnelState.NotDetected)
+                        throw new EngineException(Fault.NetworkChanged);
+                },c.Token).WaitAsync(TimeSpan.FromSeconds(5),c.Token);
+                if(network!=core.Id)
+                    throw new EngineException(Fault.NetworkChanged);
                 BindSmartNetwork();
-                Status(Phase.Analyze);
-                var direct=await core.SmartMeasure(c.Token);
-                if(direct!=false){directOnly=true;restored=direct==true;return;}
+                if(!core.RecentDirectFailure()){
+                    Status(Phase.Analyze);
+                    var direct=await core.SmartMeasure(c.Token);
+                    if(direct!=false){directOnly=true;restored=direct==true;return;}
+                }
             }
             try{await core.TrialRun(trial,c.Token,smart?Observe:null);}
             catch(EngineException ex) when(observing&&core.Stage==Stage.Idle&&!trial.Blocked&&ex.Kind is Fault.Worker or Fault.Exited){
@@ -352,10 +393,11 @@ partial class Shell
                 c.Token.ThrowIfCancellationRequested();
                 core.MarkRollback();
                 core.Last=null;
-                Status(Phase.Recover);
+                Status(Phase.Analyze);
                 restored=await core.SmartMeasure(c.Token,RepairCause.Rollback)==true;
             }
         }catch(OperationCanceledException){}
+        catch(TimeoutException){error=Fault.Timeout;}
         catch(EngineException ex){error=ex.Kind;}
         catch{error=Fault.Worker;}
         finally{
@@ -364,11 +406,13 @@ partial class Shell
             c.Cancel();videoRoute?.Dispose();
             active=null;trialRunning=false;
             if(trial.Blocked)error=Fault.Cleanup;
-            if(error==Fault.None&&directOnly)Status(restored?Phase.Off:Phase.Limited,restored?"done":"possible");
+            trial.SetState(error is Fault.None or Fault.ApprovalCancelled?AltState.Stopped:AltState.Error);
+            if(error==Fault.ApprovalCancelled)Status(Phase.Off,error.ToString());
+            else if(error==Fault.None&&directOnly)Status(restored?Phase.Off:Phase.Limited,restored?"done":"possible");
             else if(error==Fault.None&&rollback)Status(restored?Phase.Off:Phase.Limited,restored?"done":"altRollback");
             else if(error==Fault.None)Status(Phase.Off,"trialDone");
             else Status(Phase.Error,error.ToString());
-            if(smart&&core.Stage==Stage.Idle&&!closing)RefreshNetwork();
+            if(smart&&error==Fault.None&&core.Stage==Stage.Idle&&!closing)RefreshNetwork();
         }
     }
     void AdapterStatus(Panel panel)
@@ -376,8 +420,8 @@ partial class Shell
         foreach (var (info, r) in core.Reports)
         {
             if(info.Id==Flowseal.Trial.Adapter){
-                Row(panel,"Flowseal",trial.Blocked?Explain(Fault.Cleanup):trial.Healthy()?L("Trial · unverified","Тест · не проверено"):
-                    trial.Archive!=null?L("ZIP verified · manual only","ZIP проверен · вручную"):L("Optional · Settings","По выбору · Настройки"));
+                Row(panel,"Flowseal",trial.Blocked?Explain(Fault.Cleanup):trial.Archive==null?PackageMessage():AltStatus);
+                if(trial.ExitCode is int code)Row(panel,L("Worker exit code","Код завершения процесса"),code.ToString());
                 continue;
             }
             Row(panel, info.Id, r.Availability == Fault.None ? L("Available", "Доступен") :

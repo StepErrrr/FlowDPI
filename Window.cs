@@ -45,7 +45,18 @@ partial class Shell : Window
         Fault.Permissions => L("Unsafe permissions or insufficient access", "Небезопасные права или доступ запрещён"),
         Fault.Version => L("Engine version unconfirmed", "Версия движка не подтверждена"),
         Fault.Arguments => L("Incompatible strategy", "Несовместимая стратегия"),
-        Fault.Conflict => L("Another traffic filter is active", "Уже запущен фильтр трафика"),
+        Fault.Conflict => L("Session or network state changed", "Изменилось состояние сеанса или сети"),
+        Fault.Tunnel => L("VPN or tunnel detected. ALT12 needs a direct connection.","Обнаружен VPN или туннель. Для ALT12 нужна прямая сеть."),
+        Fault.NetworkChanged => L("Network changed. Check again.","Сеть изменилась. Повторите проверку."),
+        Fault.Route => L("Check proxy, default route and active adapters.","Проверьте прокси, маршрут и активные адаптеры."),
+        Fault.Protection => L("Defender protection not verified","Не удалось подтвердить защиту Defender"),
+        Fault.FilterProcess => L("Another winws or ciadpi process detected","Обнаружен отдельный процесс winws или ciadpi"),
+        Fault.OtherDriver => L("WinDivert is in use or changing state. Owner not verified.","WinDivert занят или меняет состояние. Владелец не подтверждён."),
+        Fault.StaleDriver => L("WinDivert is stopped but still registered","WinDivert остановлен, но служба осталась"),
+        Fault.OldStage => L("Check the temporary FlowDPI folder","Проверьте временную папку FlowDPI"),
+        Fault.Busy => L("Another session is already starting or active","Другой сеанс запускается или уже активен"),
+        Fault.ApprovalCancelled => L("UAC cancelled. ALT12 did not start.","Запрос UAC отменён. ALT12 не запущен."),
+        Fault.ElevatedUI => L("Open FlowDPI as a standard user","Откройте FlowDPI без прав администратора"),
         Fault.Driver => L("WinDivert initialization unconfirmed", "Запуск WinDivert не подтверждён"),
         Fault.Timeout => L("Startup timed out", "Истекло время запуска"),
         Fault.Exited => L("Engine exited unexpectedly", "Движок неожиданно завершился"),
@@ -55,8 +66,17 @@ partial class Shell : Window
     };
     bool Ru => prefs.Language == "ru" || prefs.Language == "auto" && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
     string L(string en, string ru) => Ru ? ru : en;
+    string AltStatus => phase==Phase.Stopping&&trialRunning?L("Stopping","Остановка"):trial.State switch{
+        AltState.AwaitingUac=>L("Awaiting UAC","Ожидание UAC"),
+        AltState.Starting=>L("Starting","Запуск"),
+        AltState.Running when trial.Healthy()=>L("Running","Работает"),
+        AltState.Running or AltState.Stopping=>L("Stopping","Остановка"),
+        AltState.Error=>L("Error","Ошибка"),
+        _=>L("Stopped","Остановлен")
+    };
     string[] Pages => ["FlowDPI", L("Diagnostics", "Диагностика"), L("Networks", "Сети"), L("History", "История"), L("Settings", "Настройки"), L("Updates", "Обновления"), L("About", "О программе"),L("Applications","Приложения")];
-    string State => new[] { L("Disconnected", "Отключено"), L("Diagnosing", "Диагностика"), L("Checking access", "Проверка доступа"), L("Access verified", "Доступ проверен"), L("Recovering", "Восстановление"), L("Limited connectivity", "Доступ ограничен"), L("Error", "Ошибка"), L("Initializing", "Инициализация"), L("Stopping", "Остановка"), L("Direct access", "Прямой доступ") }[(int)phase];
+    string State => trialRunning&&trial.State is AltState.AwaitingUac or AltState.Stopping ? AltStatus :
+        new[] { L("Disconnected", "Отключено"), L("Diagnosing", "Диагностика"), L("Checking access", "Проверка доступа"), L("Access verified", "Доступ проверен"), L("Recovering", "Восстановление"), L("Limited connectivity", "Доступ ограничен"), L("Error", "Ошибка"), L("Initializing", "Инициализация"), L("Stopping", "Остановка"), L("Direct access", "Прямой доступ") }[(int)phase];
     string ActionName => active!=null?L("Stop","Остановить"):prefs.LaunchTarget is {} target?
         L("Start · ","Запустить · ")+target:L("Start", "Включить");
     readonly Dictionary<string,SolidColorBrush> palette=new();
@@ -169,12 +189,11 @@ partial class Shell : Window
         proxy=adapters.OfType<ByeDpi>().Single();
         proxy.Configure(new(prefs.ProxyHost,prefs.ProxyPort));
         if(prefs.Smart||prefs.UseProxy&&proxy.Detect()!=Fault.None)prefs.UseProxy=false;
-#if YT_ALT12 && !FLOW_TESTS
-        if(File.Exists(KitConsole.Archive)){
-            try{trial.Configure(KitConsole.Archive);}catch(EngineException){/* unavailable until verified */}
-        }
+#if NATIVE_KIT && YT_ALT12 && !FLOW_TESTS
+        trial.Discover(KitConsole.Archive);
 #endif
         core = new(memory, Flowseal.Installed?adapters.Append(trial):adapters, Probes.Run, Save, Status);
+        trial.Changed=()=>{if(!closing)Draw();};
         foreach(var app in browsers)app.Changed+=()=>{if(!closing)Draw();};
         proxy.Lost+=()=>Dispatcher.InvokeAsync(()=>{
             if(active==null||active.IsCancellationRequested||!prefs.UseProxy||proxy.Healthy()||trialRunning||prefs.Smart&&core.Current.Adapter!=ByeDpi.Id)return;
@@ -199,6 +218,7 @@ partial class Shell : Window
         ContentRendered += async (_,_)=>{
             if(closing)return;
             Menu();tray.Visible=true;
+            RefreshTunnel();
             if(core.Id!=""||active!=null)return;
             var id=await initialNetwork;
             if(!closing&&active==null&&core.Id==""&&networkEvent==0&&id!=""){core.Id=id;Draw();}
@@ -233,15 +253,28 @@ partial class Shell : Window
         WakeMonitor();
         int generation=Interlocked.Increment(ref networkEvent);
         Dispatcher.InvokeAsync(async ()=>{
-            if(active!=null||closing)return;
+            if(closing)return;
             if(!await core.WaitForNetwork(default))return;
-            if(generation==Volatile.Read(ref networkEvent)&&active==null&&!closing)RefreshNetwork();
+            if(generation!=Volatile.Read(ref networkEvent)||closing)return;
+            RefreshTunnel();
+            if(active==null)RefreshNetwork();
         });
     }
-    void RefreshNetwork(){
+    TunnelState displayedTunnel=TunnelState.Unknown;
+    async void RefreshTunnel(){
+        int epoch=Volatile.Read(ref networkEvent);
+        var link=await Task.Run(LinkCheck.State);
+        if(closing||epoch!=Volatile.Read(ref networkEvent)||link==displayedTunnel)return;
+        displayedTunnel=link;
+        Draw();
+    }
+    async void RefreshNetwork(){
+        int epoch=Volatile.Read(ref networkEvent);
         string id;
-        try{id=prefs.Network();}catch(NetworkInformationException){id="";}
-        if(id==core.Id)return;
+        try{id=await Task.Run(prefs.Network).WaitAsync(TimeSpan.FromSeconds(5));}
+        catch(NetworkInformationException){id="";}
+        catch(TimeoutException){return;}
+        if(closing||active!=null||epoch!=Volatile.Read(ref networkEvent)||id==core.Id)return;
         core.Id=id;core.Last=null;core.ResetBudget();
         discord=youtube=null;quic=null;cdn=null;media=null;
         Status(Phase.Off,"networkChanged");
@@ -272,7 +305,7 @@ partial class Shell : Window
         try
         {
             Status(Phase.Initializing);
-            core.Id = prefs.Network();
+            core.Id = await Task.Run(prefs.Network,t).WaitAsync(TimeSpan.FromSeconds(5),t);
             core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null;
             Status(Phase.Analyze);
             if(browser!=null){await BrowserSession(browser,t);return;}
@@ -307,7 +340,7 @@ partial class Shell : Window
             while (true)
             {
                 t.ThrowIfCancellationRequested();
-                var id = first ? core.Id : prefs.Network();
+                var id = first ? core.Id : await Task.Run(prefs.Network,t).WaitAsync(TimeSpan.FromSeconds(5),t);
                 if (id != core.Id) { Status(Phase.Stopping); await CloseApps();await core.Stop();engineLost=false; core.Id = id; first = true; failures = 0; core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null; }
                 bool ok;
                 if(prefs.Smart){
@@ -374,9 +407,10 @@ partial class Shell : Window
         "networkChanged"=>L("Network changed · check again","Сеть изменилась · повторите проверку"),
         "altRetry"=>L("Rechecking ALT12 before rollback","Повторная проверка ALT12 перед откатом"),
         "altRollback"=>L("ALT12 stopped · direct recheck failed","ALT12 остановлен · прямая проверка не пройдена"),
-        "needArchive"=>L("Select the original Flowseal 2.0.0 ZIP","Выберите исходный ZIP Flowseal 2.0.0"),
+        "needArchive"=>PackageMessage(),
         "approveAlt"=>L("ALT12 available · manual approval required","Доступен ALT12 · требуется подтверждение"),
         "altMeasured"=>L("ALT12 · web checks passed · playback and voice unverified","ALT12 · веб-проверки пройдены · видео и голос не проверены"),
+        "partial"=>L("ALT12 active · one service unavailable","ALT12 работает · один сервис недоступен"),
         "trial"=>L("Flowseal · compatibility unverified","Flowseal · совместимость не проверена"),
         "trialDone"=>L("Trial stopped · compatibility unverified","Тест остановлен · совместимость не проверена"),
         "repair"=>L("Rechecking the proxy","Повторная проверка прокси"),
@@ -434,7 +468,7 @@ partial class Shell : Window
         brand.Children.Add(new Image { Source = brandIcon, Width = 34, Margin = new(0, 0, 10, 0) });
         Text(brand, "FlowDPI", 22, Ink, true);
         if(ActualHeight>684){
-            var build=Text(root,"0.9.2  ·  VALIDATION",11,Soft,true);
+            var build=Text(root,"0.9.2  ·  FIX 3",11,Soft,true);
             build.VerticalAlignment=VerticalAlignment.Bottom;build.Margin=new(29,0,0,24);
         }
         string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D"];
@@ -481,10 +515,10 @@ partial class Shell : Window
         smart.ToolTip=L("Direct first, then ALT12 with approval","Сначала напрямую, затем ALT12 с подтверждением");
         Button(mode,"⚙",()=>{page=4;Draw();}).ToolTip=Pages[4];
         var modeName=trialRunning&&(!prefs.Smart||kitSession)?L("Flowseal trial","Тест Flowseal"):prefs.Smart?L("Smart","Авто"):prefs.UseProxy?L("Manual SOCKS5","Ручной SOCKS5"):L("Diagnostics","Диагностика");
-        var engine=trial.Healthy()?"Flowseal":proxy.Healthy()?"ByeDPI":L("Off","Выключен");
+        var engine=proxy.Healthy()?"ByeDPI":trialRunning||prefs.Smart||trial.Blocked?"ALT12 · "+AltStatus:L("Off","Выключен");
         Row(p,modeName+" · "+L("Engine","Движок")+" · "+engine,L("Network  ", "Сеть  ") + NetworkName,Accent);
         if(prefs.Smart&&active==null&&note=="needArchive")
-            Button(p,L("Choose ZIP","Выбрать ZIP"),PickArchive,true);
+            Button(p,L("Import Flowseal ZIP","Импортировать ZIP Flowseal"),PickArchive,true);
         if(prefs.Smart&&active==null&&note=="approveAlt"&&trial.Archive!=null)
             Button(p,L("Start ALT12 until stopped (UAC)","Запустить ALT12 до остановки (UAC)"),()=>RunTrial(true),true);
         var hero = Card(p, 17);
@@ -528,7 +562,7 @@ partial class Shell : Window
         if(prefs.UseProxy||prefs.Smart||trialRunning){
             var profile=core.Current==Plan.Direct?(active==null?"—":L("Direct","Напрямую")):core.Current.Profile;
             Row(info,L("Profile","Профиль")+" · "+profile,
-                (core.RolledBack?L("Rollback · ","Откат · "):"")+L("Recovery · ","Восстановление · ")+core.Repairs+" / 1");
+                (core.RolledBack?L("Rollback · ","Откат · "):"")+L("Recovery attempts · ","Попыток восстановления · ")+core.Repairs+" / 1");
         }
         if(prefs.Smart){
             var last=core.Remembered();
@@ -544,10 +578,11 @@ partial class Shell : Window
         }else{
         Row(info, "Discord · Web + WebSocket", Answer(a?.Discord), a?.Discord == true ? Accent : Soft);
         Row(info, L("YouTube · Web + metadata","YouTube · Сайт и метаданные"), Answer(a?.Youtube), a?.Youtube == true ? Accent : Soft);
+        if(a?.YoutubeFailure is {} reason)Row(info,"YouTube",reason,Soft);
         }
         Row(info, L("HTTPS response", "Отклик HTTPS"), a?.Ms is int ms ? ms + L(" ms", " мс") : "—");
         if(!prefs.UseProxy)
-            Text(info,TunnelLabel(LinkCheck.State())+L(" · External route unverified"," · Внешний маршрут не проверен"),13,Soft);
+            Text(info,TunnelLabel(displayedTunnel)+L(" · External route unverified"," · Внешний маршрут не проверен"),13,Soft);
         else ValidationStatus(info);
         if(prefs.UseProxy)RoutePanel(p);
         else if(!prefs.Smart&&!trialRunning)Text(p,L("Direct checks · Voice and playback unverified","Прямые проверки · Голос и видео не проверены"),13,Soft,false,true);

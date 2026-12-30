@@ -18,6 +18,8 @@ static class Lab
     public static HttpClient Client {get;private set;}=null!;
     public static string Base {get;private set;}="";
     public static bool FailGateway;
+    internal static int OEmbedStatus;
+    internal static int HelloDelay,WebDelay;
     public static int FailNext;
     public static bool Validate(object _,X509Certificate? peer,X509Chain? chain,SslPolicyErrors errors)=>
         peer!=null && (errors & ~SslPolicyErrors.RemoteCertificateChainErrors)==0 &&
@@ -49,6 +51,7 @@ static class Lab
         site.Run(async ctx=>{
             string path=ctx.Request.Path.Value!;
             if(path=="/ws"&&ctx.WebSockets.IsWebSocketRequest){
+                if(HelloDelay>0)await Task.Delay(HelloDelay,ctx.RequestAborted);
                 using var socket=await ctx.WebSockets.AcceptWebSocketAsync();
                 await socket.SendAsync("{\"op\":10}"u8.ToArray(),System.Net.WebSockets.WebSocketMessageType.Text,true,ctx.RequestAborted);
                 await socket.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure,"",ctx.RequestAborted);
@@ -60,7 +63,11 @@ static class Lab
                 if(FailGateway||Interlocked.Decrement(ref FailNext)>=0){ctx.Response.StatusCode=503;return;}
                 await ctx.Response.WriteAsync("{\"url\":\"wss://localhost\"}");
             }else if(path=="/status")await ctx.Response.WriteAsync("{\"status\":{\"indicator\":\"none\"}}");
-            else if(path.Contains("oembed"))await ctx.Response.WriteAsync("{\"type\":\"video\"}");
+            else if(path.Contains("oembed")){
+                if(WebDelay>0)await Task.Delay(WebDelay,ctx.RequestAborted);
+                if(OEmbedStatus!=0){ctx.Response.StatusCode=OEmbedStatus;return;}
+                await ctx.Response.WriteAsync("{\"type\":\"video\"}");
+            }
             else if(path.Contains("ytimg")){
                 ctx.Response.ContentType="image/jpeg";
                 await ctx.Response.Body.WriteAsync(new byte[]{255,216,255,217});

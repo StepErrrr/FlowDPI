@@ -23,6 +23,23 @@ record Sample(bool Internet, bool Dns, bool Site, bool Gateway, bool Tube, bool 
     public bool DnsFailed => !Dns || TubeDns == false || CdnDns == false;
     public bool Good => Internet && Discord && Youtube;
     public int Mask => (Discord ? 0 : 1) | (Youtube ? 0 : 2);
+    public bool Partial => Internet && Mask is 1 or 2;
+    public string? YoutubeFailure {get;init;}
+}
+static class HealthTiming
+{
+    internal static string? FilePath;
+    static readonly object gate=new();
+    public static void Record(string operation,long start,string result=""){
+        if(FilePath is not {} path)return;
+        var line=$"{DateTime.UtcNow:O} {operation} {Environment.TickCount64-start}ms {result}\n";
+        _=Task.Run(()=>{
+            lock(gate)try{
+                if(File.Exists(path)&&new FileInfo(path).Length>131072)File.Move(path,path+".old",true);
+                File.AppendAllText(path,line);
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
+        });
+    }
 }
 class Probes
 {
@@ -34,7 +51,7 @@ class Probes
 #if !FLOW_TESTS
     static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.2");
 #endif
-    static async Task<int?> Check(string url, CancellationToken token,HttpClient http,Action timeout)
+    static async Task<int?> Check(string url, CancellationToken token,HttpClient http,Action timeout,Action<string> failure)
     {
         try
         {
@@ -47,7 +64,7 @@ class Probes
             string address = "https://" + url;
 #endif
             using var r = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
-            if (!r.IsSuccessStatusCode) return null;
+            if (!r.IsSuccessStatusCode){failure("HTTP "+(int)r.StatusCode);return null;}
             if (url.Contains("gateway"))
             {
                 await r.Content.LoadIntoBufferAsync(8192, deadline.Token);
@@ -69,8 +86,9 @@ class Probes
             }
             return (int)clock.ElapsedMilliseconds;
         }
-        catch(OperationCanceledException) when(!token.IsCancellationRequested){timeout();return null;}
-        catch (Exception) when (!token.IsCancellationRequested) { return null; }
+        catch(OperationCanceledException) when(!token.IsCancellationRequested){timeout();failure("timeout");return null;}
+        catch(HttpRequestException e) when(!token.IsCancellationRequested){failure(e.HttpRequestError.ToString());return null;}
+        catch (Exception e) when (!token.IsCancellationRequested) {failure(e.GetType().Name);return null;}
     }
     public static async Task<bool> Hello(CancellationToken token,IWebProxy? route=null,Action? timeout=null)
     {
@@ -108,7 +126,7 @@ class Probes
         token.ThrowIfCancellationRequested();
         return false;
     }
-    public static Task<Sample> Run(CancellationToken token)=>Collect(client,null,token);
+    public static Task<Sample> Run(CancellationToken token)=>Task.Run(()=>Collect(client,null,token),token);
     public static async Task<bool> Media(IWebProxy? route,CancellationToken cancel){
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel);
         limit.CancelAfter(8000);
@@ -158,17 +176,34 @@ class Probes
     }
     static async Task<Sample> Collect(HttpClient http,IWebProxy? proxy,CancellationToken token)
     {
-        var dns = await Task.WhenAll(new[] { "discord.com", "www.youtube.com", "i.ytimg.com" }.Select(host => Transport.Resolve(
+        async Task<T> Timed<T>(string label,Task<T> task){
+            long start=Environment.TickCount64;
+            try{var value=await task.ConfigureAwait(false);HealthTiming.Record(label,start,value?.ToString()??"failed");return value;}
+            catch{HealthTiming.Record(label,start,"cancelled");throw;}
+        }
+        var resolving=Task.WhenAll(new[] { "discord.com", "www.youtube.com", "i.ytimg.com" }.Select(host => Timed("dns."+host,Transport.Resolve(
 #if FLOW_TESTS
             "localhost",
 #else
             host,
 #endif
-            token)));
+            token))));
         int timedOut=0;
         void Deadline()=>Interlocked.Exchange(ref timedOut,1);
-        var hello = await Hello(token,proxy,Deadline);
-        var v = await Task.WhenAll(new[] { "www.microsoft.com/", "discord.com/", "discord.com/api/v10/gateway", "www.youtube.com/", "i.ytimg.com/vi/M7lc1UVf-VE/default.jpg","www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DM7lc1UVf-VE&format=json" }.Select(u => Check(u, token,http,Deadline)));
+        var greeting=Timed("discord.ws",Hello(token,proxy,Deadline));
+        string[] labels=["control","discord.web","discord.api","youtube.web","youtube.image","youtube.oembed"];
+        var errors=new string?[labels.Length];
+        async Task<int?> Request(string url,int i){
+            long start=Environment.TickCount64;
+            try{
+                var ms=await Check(url,token,http,Deadline,reason=>errors[i]=reason).ConfigureAwait(false);
+                if(ms==null)errors[i]??="invalid";
+                return ms;
+            }finally{HealthTiming.Record(labels[i],start,errors[i]??(token.IsCancellationRequested?"cancelled":"ok"));}
+        }
+        var requests=Task.WhenAll(new[] { "www.microsoft.com/", "discord.com/", "discord.com/api/v10/gateway", "www.youtube.com/", "i.ytimg.com/vi/M7lc1UVf-VE/default.jpg","www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DM7lc1UVf-VE&format=json" }.Select(Request));
+        await Task.WhenAll(resolving,greeting,requests).ConfigureAwait(false);
+        var dns=await resolving;var hello=await greeting;var v=await requests;
         bool outage = false;
         if (!hello || v[1] == null || v[2] == null) try
             {
@@ -177,13 +212,17 @@ class Probes
 #else
                 string status = "https://discordstatus.com/api/v2/status.json";
 #endif
-                using var j = JsonDocument.Parse(await http.GetStringAsync(status, token));
+                using var budget=CancellationTokenSource.CreateLinkedTokenSource(token);
+                budget.CancelAfter(1500);
+                using var j = JsonDocument.Parse(await http.GetStringAsync(status, budget.Token));
                 outage = j.RootElement.GetProperty("status").GetProperty("indicator").GetString() is "major" or "critical";
             }
             catch (Exception) when (!token.IsCancellationRequested) { }
         token.ThrowIfCancellationRequested();
         var times = v.Skip(1).OfType<int>().Order().ToArray();
-        return new(v[0] != null || times.Length > 0 || hello, dns[0], v[1] != null, v[2] != null, v[3] != null, v[4] != null, times.Length == 0 ? null : times[(times.Length - 1) / 2], outage, hello, dns[1], dns[2],v[5]!=null,timedOut!=0);
+        string? failure=!dns[1]?"DNS youtube":!dns[2]?"DNS ytimg":errors[3]!=null?"Web · "+errors[3]:
+            errors[4]!=null?"ytimg · "+errors[4]:errors[5]!=null?"oEmbed · "+errors[5]:null;
+        return new(v[0] != null || times.Length > 0 || hello, dns[0], v[1] != null, v[2] != null, v[3] != null, v[4] != null, times.Length == 0 ? null : times[(times.Length - 1) / 2], outage, hello, dns[1], dns[2],v[5]!=null,timedOut!=0){YoutubeFailure=failure};
     }
 }
 enum Outcome { Unpaired, Inconclusive, AlreadyDirect, Improved, Failed }
@@ -351,9 +390,9 @@ partial class Core(Memory mem, IEnumerable<IEngine> engines, Func<CancellationTo
     Plan lastPath = Plan.Direct;
     async Task<Sample> Read(CancellationToken t)
     {
-        CheckNetwork();
-        var result = await session.Measure(probe, t);
-        CheckNetwork();
+        if(stableNetwork!=null)await Task.Run(CheckNetwork,t).WaitAsync(t);
+        var result = await session.Measure(probe, t).WaitAsync(t);
+        if(stableNetwork!=null)await Task.Run(CheckNetwork,t).WaitAsync(t);
         t.ThrowIfCancellationRequested();
         lastPath = Current;
         return Last = result;

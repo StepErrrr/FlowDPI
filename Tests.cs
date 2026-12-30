@@ -2,6 +2,72 @@ namespace Flow;
 
 class Tests
 {
+#if NATIVE_KIT
+    static async Task AltHealthTests(){
+        static void Pass(bool ok,string label){
+            if(!ok)throw new Exception(label);
+            Console.WriteLine("PASS "+label);
+        }
+        var alt=new Flowseal();
+        alt.Configure(Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!);
+        int reads=0,recovery=0;
+        var both=new Sample(true,true,false,false,false,false,null,Ws:false,TubeDns:true,CdnDns:true,OEmbed:false);
+        Func<CancellationToken,Task<Sample>> collect=Probes.Run;
+        var core=new Core(new Memory(),[alt],t=>{reads++;return collect(t);},()=>{},(ph,_)=>{if(ph==Phase.Recover)recovery++;}){Id="0101010101010101"};
+        using var limit=new CancellationTokenSource(40000);
+        var t=limit.Token;
+        string? prior=Environment.GetEnvironmentVariable("FLOWDPI_STUB_FAILURE");
+        Environment.SetEnvironmentVariable("FLOWDPI_STUB_FAILURE","long");
+        await Lab.Start();
+        try{
+            Pass((await Probes.Run(t)).Good,"loopback baseline HTTPS and Gateway");
+            Lab.OEmbedStatus=403;
+            Pass(await core.SmartMeasure(t)==false&&core.RecentDirectFailure()&&reads==2,"confirmed direct failure reusable");
+            core.Id="0202020202020202";
+            Pass(!core.RecentDirectFailure(),"different network invalidates direct result");
+            var clock=Stopwatch.StartNew();
+            await core.TrialRun(alt,t,async token=>{
+                Console.WriteLine($"stub ready {clock.ElapsedMilliseconds}ms");
+                Lab.HelloDelay=250;Lab.WebDelay=250;reads=0;clock.Restart();
+                var first=core.AltHealth(token);
+                try{await core.AltHealth(token);throw new Exception("overlap");}
+                catch(InvalidOperationException e) when(e.Message=="busy"){}
+                Pass(await first==null&&reads==1&&core.Last is {Discord:true,YoutubeFailure:"oEmbed · HTTP 403"}&&core.Verified==Phase.Limited,"one partial check, Discord retained, no overlap");
+                Console.WriteLine($"partial {clock.ElapsedMilliseconds}ms");
+                Lab.HelloDelay=0;Lab.WebDelay=0;
+                Pass(await core.AltHealth(token)==null&&core.Repairs==0&&recovery==0&&alt.Healthy(),"persistent single service failure keeps engine");
+                Lab.OEmbedStatus=0;
+                Pass(await core.AltHealth(token)==true&&core.Verified==Phase.Online,"fresh full confirmation");
+                Lab.FailGateway=true;
+                Pass(await core.AltHealth(token)==null&&core.Last?.Youtube==true&&core.Verified==Phase.Limited,"Discord failure preserves YouTube");
+                Lab.FailGateway=false;
+                Pass(Core.RetrySeconds(0)==10&&Core.RetrySeconds(1)==20&&Core.RetrySeconds(2)==60,"backoff capped");
+                reads=0;
+                collect=async ct=>{if(reads>=3)await Task.Delay(Timeout.Infinite,ct);return both;};
+                clock.Restart();
+                Pass(await core.AltHealth(token)==null&&reads==3&&recovery==1&&core.Last==null&&alt.Healthy(),"bounded recovery timeout");
+                Console.WriteLine($"deadline {clock.ElapsedMilliseconds}ms");
+                core.ResetBudget();
+                using var stop=CancellationTokenSource.CreateLinkedTokenSource(token);
+                reads=0;
+                var pending=core.AltHealth(stop.Token);
+                while(recovery!=2&&!pending.IsCompleted)await Task.Delay(10,token);
+                clock.Restart();stop.Cancel();
+                try{await pending;throw new Exception("cancellation");}catch(OperationCanceledException){}
+                Pass(recovery==2&&alt.Healthy(),"cancel recovery during backoff");
+                Console.WriteLine($"cancel {clock.ElapsedMilliseconds}ms");
+                collect=_=>Task.FromResult(both);
+                Pass(await core.AltHealth(token)==false&&recovery==2,"no repeated recovery after exhausted budget");
+                clock.Restart();
+            });
+            Pass(!alt.Healthy()&&!alt.Blocked&&core.Stage==Stage.Idle,"clean test shutdown");
+            Console.WriteLine($"shutdown {clock.ElapsedMilliseconds}ms");
+        }finally{
+            Lab.OEmbedStatus=Lab.HelloDelay=Lab.WebDelay=0;Lab.FailGateway=false;
+            Environment.SetEnvironmentVariable("FLOWDPI_STUB_FAILURE",prior);await Lab.Stop();
+        }
+    }
+#endif
     internal static int FreePort(){
         using var listener=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
         listener.Start();
@@ -306,6 +372,111 @@ class Tests
         static Process Child(string cmd)=>Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--test "+cmd){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true})!;
 #if NATIVE_KIT
+        if(args.Contains("--alt-health")){
+            await AltHealthTests();
+            return 0;
+        }
+        if(args.Contains("--alt-life")){
+            static void CheckLife(bool pass,string name){
+                if(!pass)throw new Exception(name);
+                Console.WriteLine("PASS "+name);
+            }
+            static async Task ExpectFault(Task task,Fault expected){
+                try{await task;throw new Exception("expected "+expected);}
+                catch(EngineException e) when(e.Kind==expected){}
+            }
+            var alt=new Flowseal();
+            alt.Configure(Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!);
+            var lifecycle=new Core(new Memory(),[alt],_=>throw new Exception("no network"),()=>{},(_,_)=>{});
+            var states=new List<AltState>();
+            alt.Changed=()=>states.Add(alt.State);
+            string? old=Environment.GetEnvironmentVariable("FLOWDPI_STUB_FAILURE");
+            try{
+                Environment.SetEnvironmentVariable("FLOWDPI_STUB_FAILURE","cancel");
+                await ExpectFault(lifecycle.TrialRun(alt,default),Fault.ApprovalCancelled);
+                CheckLife(states.Contains(AltState.AwaitingUac)&&!states.Contains(AltState.Running)&&alt.State==AltState.Stopped&&!alt.Blocked,"UAC 1223 cancellation and cleanup");
+                Environment.SetEnvironmentVariable("FLOWDPI_STUB_FAILURE","crash");
+                states.Clear();
+                await ExpectFault(lifecycle.TrialRun(alt,default),Fault.Exited);
+                CheckLife(states.Contains(AltState.Running)&&alt.State==AltState.Error&&alt.ExitCode==8&&!alt.Healthy(),"engine exit 8 invalidates running state");
+                Environment.SetEnvironmentVariable("FLOWDPI_STUB_FAILURE",null);
+                for(int cycle=0;cycle<2;cycle++){
+                    states.Clear();
+                    using var lease=new CancellationTokenSource(6000);
+                    var run=lifecycle.TrialRun(alt,lease.Token);
+                    await ExpectFault(lifecycle.TrialRun(alt,lease.Token),Fault.Busy);
+                    while(!run.IsCompleted&&lifecycle.Stage!=Stage.Checking)await Task.Delay(35,lease.Token);
+                    if(run.IsCompleted)await run;
+                    await ExpectFault(lifecycle.TrialRun(alt,lease.Token),Fault.Busy);
+                    CheckLife(alt.Healthy()&&alt.State==AltState.Running&&states.Count(s=>s==AltState.AwaitingUac)==1,"one launch despite duplicate clicks, cycle "+cycle);
+                    lease.Cancel();
+                    try{await run;}catch(OperationCanceledException){}
+                    CheckLife(!alt.Healthy()&&alt.State==AltState.Stopped&&states.Contains(AltState.Stopping)&&alt.ExitCode==0&&lifecycle.Stage==Stage.Idle,"stop and release, cycle "+cycle);
+                }
+            }finally{Environment.SetEnvironmentVariable("FLOWDPI_STUB_FAILURE",old);}
+            CheckLife(KitSystem.Occupancy(1,[],false)==Fault.FilterProcess,"unowned engine");
+            CheckLife(KitSystem.Occupancy(0,[("WinDivert","unknown","Running")],false)==Fault.OtherDriver,"foreign driver");
+            CheckLife(KitSystem.Occupancy(0,[("WinDivert","unknown","Stopped")],false)==Fault.StaleDriver,"inactive registration");
+            CheckLife(Flowseal.WorkerFailure(9)==Fault.Busy&&Flowseal.WorkerFailure(7)==Fault.Driver&&Flowseal.WorkerFailure(64+(int)Fault.Tunnel)==Fault.Tunnel,"worker exit diagnostics");
+            string empty=Path.Combine(Path.GetTempPath(),"FlowDPI-Test-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(empty);
+            try{
+                CheckLife(KitSystem.InactiveStage(empty),"empty GUID stage inert");
+                var testLists=Directory.CreateDirectory(Path.Combine(empty,"lists")).FullName;
+                var samplePath=Path.Combine(testLists,"list-google.txt");
+                try{
+                    using(var z=System.IO.Compression.ZipFile.OpenRead(alt.Archive!))
+                    using(var src=z.GetEntry("zapret-discord-youtube-2.0.0/lists/list-google.txt")!.Open())
+                    using(var dst=File.Create(samplePath))src.CopyTo(dst);
+                    CheckLife(KitSystem.InactiveStage(empty,alt.Archive)&&File.Exists(samplePath),"verified historical files left intact");
+                    using(var marker=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\FlowDPI-"+Path.GetFileName(empty)["FlowDPI-Test-".Length..]+"-dirty"))
+                        CheckLife(!KitSystem.InactiveStage(empty,alt.Archive),"live session marker blocks reuse");
+                    File.AppendAllText(samplePath,"x");
+                    CheckLife(!KitSystem.InactiveStage(empty,alt.Archive),"altered historic file blocks startup");
+                }finally{File.Delete(samplePath);Directory.Delete(testLists);}
+                File.WriteAllText(Path.Combine(empty,"sentinel"),"test");
+                CheckLife(!KitSystem.InactiveStage(empty,alt.Archive)&&KitSystem.Occupancy(0,[],true)==Fault.OldStage,"unknown stage blocks startup");
+            }finally{File.Delete(Path.Combine(empty,"sentinel"));Directory.Delete(empty);}
+            return 0;
+        }
+        if(args.Contains("--provision")){
+            string root=Directory.CreateTempSubdirectory("FlowDPI-Import-").FullName;
+            string sibling=Path.Combine(root,Flowseal.PackageName);
+            string installed=Path.Combine(root,"engines","Flowseal","2.0.0",Flowseal.PackageName);
+            var freshInstall=new Flowseal();
+            static void Expect(bool value,string label){
+                if(!value)throw new Exception(label);
+                Console.WriteLine("PASS "+label);
+            }
+            try{
+                Expect(!freshInstall.Discover(sibling,installed)&&freshInstall.PackageFault==Fault.Missing,"empty installation");
+                File.Copy(Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!,sibling);
+                freshInstall.Import(sibling,installed);
+                File.Delete(sibling);
+                var reopened=new Flowseal();
+                Expect(reopened.Discover(sibling,installed)&&reopened.Archive==installed,"restart without source ZIP");
+                var info=Flowseal.Request(reopened.Archive!,Guid.NewGuid().ToString("N"),true);
+                Expect(info.ArgumentList[1]==installed&&info.Verb=="runas","explicit worker receives managed ZIP, no launch");
+                await reopened.Cleanup();
+                Expect(reopened.Discover(sibling,installed),"shutdown retains package");
+                File.WriteAllText(sibling,"not an archive");
+                try{reopened.Import(sibling,installed);throw new Exception("accepted tampered ZIP");}
+                catch(EngineException e) when(e.Kind==Fault.Integrity){}
+                Expect(reopened.Discover(sibling,installed)&&reopened.Archive==installed,"bad import and bad sibling cannot displace valid copy");
+                File.Delete(sibling);
+                using(var damaged=File.OpenWrite(installed))damaged.WriteByte(0);
+                Expect(!reopened.Discover(sibling,installed)&&reopened.PackageFault==Fault.Integrity&&reopened.Archive==null,"modified package fails closed");
+                File.Copy(Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!,sibling);
+                Expect(reopened.Discover(sibling,installed)&&KitWorker.Verify(installed)==41,"repair using verified sibling");
+                File.Delete(installed);
+                Expect(reopened.Discover(sibling,installed)&&reopened.Archive==installed,"fresh portable sibling import");
+                File.Delete(sibling);
+                File.Delete(installed);
+                Expect(!reopened.Discover(sibling,installed)&&reopened.Archive==null,"removed package invalidates session");
+                Expect(!Directory.EnumerateFiles(root,"*",SearchOption.AllDirectories).Any(),"no staging leftovers");
+                return 0;
+            }finally{Directory.Delete(root,true);}
+        }
         if(args.Contains("--stability")){
             var stabilityDb=Path.Combine(Path.GetTempPath(),"FlowDPI-"+Guid.NewGuid().ToString("N")+".db");
             try{
@@ -444,7 +615,10 @@ class Tests
             dirty.Set();
             if(Environment.GetEnvironmentVariable("FLOWDPI_STUB_FAILURE")=="dirty")return 1;
             ready.Set();
-            if(!stop.WaitOne(9000))return 2;
+            if(Environment.GetEnvironmentVariable("FLOWDPI_STUB_FAILURE")=="crash"){
+                await Task.Delay(800);ready.Reset();dirty.Reset();return 8;
+            }
+            if(!stop.WaitOne(Environment.GetEnvironmentVariable("FLOWDPI_STUB_FAILURE")=="long"?30000:9000))return 2;
             dirty.Reset();return 0;
         }
         if(args.Contains("--sleep")){await Task.Delay(15000);return 0;}

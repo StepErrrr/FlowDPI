@@ -1,3 +1,15 @@
+# 0.9.2 Fix 3
+
+Parallel diagnostics, bounded recovery and separate service results. При частичном доступе ALT12 сохраняется. Повторные запросы ограничены, время операций фиксируется локально.
+
+# 0.9.2 Fix 2
+
+ALT12 startup now identifies VPN, network, driver and process conflicts separately. Запуск защищён от повторных попыток. Состояние движка отделено от доступности сервисов. Старые пустые каталоги с GUID не удаляются.
+
+# 0.9.2 Fix 1
+
+Persistent verified Flowseal import. Однократный импорт ALT12 с проверкой SHA-256 и восстановлением после перезапуска. Правила без изменений.
+
 # 1.0.0 · Unreleased / Не выпущено
 Release preparation only. Updated migration guidance, evidence and publication checklist. No runtime, driver or ALT12 changes.
 

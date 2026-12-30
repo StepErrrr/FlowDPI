@@ -9,7 +9,7 @@ static class KitConsole
     [DllImport("kernel32.dll")] static extern bool AllocConsole();
     static string AppDir=>Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
     static string Root=>Directory.GetParent(AppDir)!.FullName;
-    public static string Archive=>Path.Combine(Root,"zapret-discord-youtube-2.0.0.zip");
+    public static string Archive=>Path.Combine(Root,Flowseal.PackageName);
     static string log="";
     static readonly object logLock=new();
     static void Record(string phase,object data){
@@ -248,14 +248,15 @@ static class KitConsole
             Record("identity",new{version=typeof(KitWorker).Assembly.GetName().Version?.ToString(),assemblySha256=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(typeof(KitWorker).Assembly.Location)))});
             int files=Manifest();
             Check(files>0,"Файлы программы: "+files);
-            Check(KitWorker.Verify(Archive)==41,"Официальный архив Flowseal 2.0.0");
+            Check(KitWorker.Verify(File.Exists(Flowseal.PackagePath)?Flowseal.PackagePath:Archive)==41,"Официальный архив Flowseal 2.0.0");
             Check(File.Exists(Path.Combine(Environment.SystemDirectory,"winsqlite3.dll"))&&OperatingSystem.IsWindowsVersionAtLeast(10,0,17763)&&RuntimeInformation.OSArchitecture==Architecture.X64,"Windows x64 и SQLite");
             Check(KitSystem.Defender(),"Defender и защита в реальном времени");
             bool physical=KitSystem.Physical(out int index,out string detail);
             Record("local",new{index,physical,detail,externalRoute="unverified",defender=KitSystem.Defender(),drivers=KitSystem.Drivers().Length,baseline=KitSystem.Fingerprint(),sockets=KitSystem.Sockets()});
             if(offline)return physical?0:3;
             Check(physical,detail);
-            Check(KitSystem.Free()&&KitSystem.Count("FlowDPI")==1,"Нет работающих движков, второй копии или старых папок");
+            Check(KitSystem.Free()&&KitSystem.Count("FlowDPI")==1,"Нет движков, драйверов, второй копии или неизвестных файлов сеанса");
+            var oldStages=KitSystem.Stages().ToHashSet(StringComparer.OrdinalIgnoreCase);
             var baseline=KitSystem.Fingerprint();int temp=TempCount();
             Record("A",new{profile=KitWorker.Label,index,build=Environment.OSVersion.Version.Build,baseline,temp,externalRoute="unverified"});
             if(!Prompt("На ПК и шлюзе нет VPN и прокси? Начать проверку DNS, TCP и TLS?"))return 0;
@@ -269,7 +270,7 @@ static class KitConsole
                 int otherFlowDpi=KitSystem.Count("FlowDPI")-1;
                 int winws=KitSystem.Count("winws"),winws2=KitSystem.Count("winws2"),bye=KitSystem.Count("ciadpi");
                 int drivers=KitSystem.Drivers().Length;
-                bool stage=KitSystem.Staged();
+                bool stage=KitSystem.Staged()||KitSystem.Stages().Any(path=>!oldStages.Contains(path));
                 bool free=otherFlowDpi==0&&winws+winws2+bye+drivers==0&&!stage;
                 bool defender=KitSystem.Defender(),same=KitSystem.Fingerprint()==baseline&&KitSystem.Physical(out int after)&&after==index;
                 bool clean=temp==TempCount();

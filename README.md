@@ -1,15 +1,28 @@
-# FlowDPI · StepErrrr
+# FlowDPI 0.9.2 Fix 3 · Windows x64 · StepErrrr
+A single service failure keeps a healthy ALT12 running. Partial results are not a verified connection. Timings and failure stages are recorded locally without account, IP or browsing data.
 
-[Distribution review, signatures and Windows warnings / Лицензии, подписи и предупреждения Windows](RELEASE-SECURITY.md)
-Windows x64 · 1.0.0 release preparation / Подготовка выпуска 1.0.0
+Сбой одного сервиса не останавливает исправный ALT12. При частичном доступе статус остаётся ограниченным. Измеряется доступность сайта и метаданных YouTube. Воспроизведение видео требует отдельной проверки.
 
-**English.** The supplied binaries are 0.9.2 RC 1. They display Validation. No stable build has been issued. The user confirmed YouTube, Discord, ALT12 and network restoration without a VPN on the tested network. HTTP/3 failed there. Results can vary by network. RC 1 has no trusted update key. Keep the current installation for manual rollback. See [release checklist](RELEASE-CHECKLIST.md).
+%LOCALAPPDATA%\StepErrrr\FlowDPI-092-Fix3\health.log
 
-**Русский.** В комплекте 0.9.2 RC 1 с надписью Validation. Выпуск Stable отложен. Пользователь подтвердил работу YouTube, Discord и ALT12 без VPN, очистку WinDivert и восстановление сети. HTTP/3 на этом стенде не прошёл. Поддержка других сетей не гарантирована. Сохраните RC 1 и его базу для ручного отката. См. [условия выпуска](RELEASE-CHECKLIST.md).
+ALT12 requires a direct network. A detected VPN blocks startup before UAC. A running engine does not confirm service connectivity.
+
+Для ALT12 нужен прямой маршрут. При обнаружении VPN запуск остановится до UAC. Статус движка и доступность сервисов отображаются отдельно. Не завершайте чужие процессы и не удаляйте неизвестные драйверы.
+
+**One-time ALT12 import.** Close the prior version from the tray. On a local drive select Settings → Import ZIP and choose [Flowseal 2.0.0 → Source code (zip)](https://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0). Alternatively place zapret-discord-youtube-2.0.0.zip beside START.cmd before the first launch. Keep the ZIP intact. A verified copy under the Windows user profile survives restarts and removal of the source file. Each driver launch still requires approval. ByeDPI stays manual and experimental.
+
+**Установка ALT12 один раз.** Закройте предыдущую версию через трей. В «Настройки → Импорт ZIP» выберите оригинальный архив Flowseal 2.0.0 с локального диска. Ссылка выше. Также можно положить zapret-discord-youtube-2.0.0.zip рядом с START.cmd до первого запуска. Распаковывать его не нужно. После импорта исходный файл больше не требуется. На другом ПК выполните импорт для его пользователя. Запуск драйвера требует подтверждения. ByeDPI экспериментальный и включается вручную.
+
+Engine / Пакет: %LOCALAPPDATA%\StepErrrr\FlowDPI\engines\Flowseal\2.0.0\zapret-discord-youtube-2.0.0.zip
+SHA-256 D684DD566FF286A4C4FC5615E06455058859F01E98142E2853468A9509AC3D70
+
+The package is not bundled. An invalid archive cannot replace a working package. After a deletion or corruption, import the original ZIP again. The installer and application are unsigned. This fix uses a separate settings directory. The previous version stays available.
+
+Пакет поставляется отдельно. Если сохранённый ZIP повреждён или удалён, повторите импорт оригинала. Не отключайте защиту. Приложение и установщик без подписи. Версия Fix 3 хранит настройки отдельно, предыдущая версия доступна для отката.
 
 ## English
 
-This is an internal validation build. Keep 0.9.1 available. A public release has not been approved.
+This is an internal validation build. Keep RC 1 available. A public release has not been approved.
 
 1. Extract the portable edition to a new local directory and run START.cmd, or use the per-user installer. Windows includes SQLite. The package carries its own .NET runtime.
 2. Select **Smart → Start**. Direct HTTPS and service checks run first. The dashboard shows web availability, the current network and recovery state. HTTPS time does not measure voice latency.
@@ -20,7 +33,7 @@ Profiles and recent observations stay in a private local SQLite file. The app co
 
 ## Русский
 
-Это внутренняя проверочная сборка. Сохраните 0.9.1 для отката. Публичный выпуск не согласован.
+Это внутренняя проверочная сборка. Сохраните RC 1 для отката. Публичный выпуск не согласован.
 
 1. Распакуйте Portable в новую папку на локальном диске и откройте START.cmd либо воспользуйтесь установщиком для текущего пользователя. Среда .NET входит в комплект.
 2. Нажмите **Авто → Включить**. Сначала приложение проверит прямой доступ. На главной странице появятся текущая сеть, доступность сервисов и состояние восстановления. Отклик HTTPS измеряет время веб-запроса.

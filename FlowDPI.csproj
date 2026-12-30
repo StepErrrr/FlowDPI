@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ApplicationIcon>Flow.ico</ApplicationIcon>
-    <Version>0.9.2-validation</Version>
+    <Version>0.9.2-fix.3</Version>
     <DefineConstants Condition="'$(FlowTests)'=='true'">$(DefineConstants);FLOW_TESTS</DefineConstants>
     <DefineConstants Condition="'$(NativeKit)'=='true'">$(DefineConstants);NATIVE_KIT</DefineConstants>
     <DefineConstants Condition="'$(NativeKit)'=='true' And '$(YouTubeAlt2)'=='true'">$(DefineConstants);YT_ALT2</DefineConstants>

@@ -91,6 +91,26 @@ static class KitWorker
         }
         return items;
     }
+    // Read-only classification. Never run, reuse or delete another session's files.
+    internal static bool KnownLeftovers(string dir,string archive){
+        using var file=Flowseal.LockFile(archive,Flowseal.ZipHash);
+        file.Position=0;
+        using var zip=new ZipArchive(file,ZipArchiveMode.Read);
+        var expected=Payload(zip);
+        foreach(string folder in Directory.EnumerateFileSystemEntries(dir)){
+            if(Path.GetFileName(folder) is not ("bin" or "lists" or "lua")||
+               File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)||!Directory.Exists(folder))return false;
+            foreach(string path in Directory.EnumerateFileSystemEntries(folder)){
+                string key=Path.GetFileName(folder)+"/"+Path.GetFileName(path);
+                if(!expected.Remove(key,out var entry)||File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))return false;
+                using var actual=File.OpenRead(path);
+                if(actual.Length!=entry.Length)return false;
+                using var original=entry.Open();
+                if(!SHA256.HashData(actual).SequenceEqual(SHA256.HashData(original)))return false;
+            }
+        }
+        return true;
+    }
     public static int Verify(string path){
         using var file=Flowseal.LockFile(path,Flowseal.ZipHash);
         file.Position=0;
@@ -148,14 +168,18 @@ static class KitWorker
         file.Position=0;
         using var zip=new ZipArchive(file,ZipArchiveMode.Read);
         var payload=Payload(zip);string rules=Profile(zip);
-        if(!KitSystem.Defender()||!KitSystem.Physical(out int index)||!KitSystem.Free()||parent.HasExited||stop.WaitOne(0))return 3;
+        using var lease=new Mutex(false,@"Global\FlowDPI.StepErrrr.Flowseal.Worker",out bool unique);
+        if(!unique)return 9;
+        var host=KitSystem.Preflight(out int index);
+        if(host!=Fault.None)return 64+(int)host;
+        if(parent.HasExited||stop.WaitOne(0))return 3;
         var stage=Path.Combine(KitSystem.Root,"FlowDPI-Test-"+id);
         var bin=Path.Combine(stage,"bin");var driver=Path.Combine(bin,"WinDivert64.sys");
         var owned=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Process? child=null;
         nint job=0;
-        dirty.Set();
         if(!CreateDirectoryW(stage,0))return 4;
+        dirty.Set();
         try{
             foreach(string folder in new[]{"bin","lists","lua"})Directory.CreateDirectory(Path.Combine(stage,folder));
             foreach(var pair in payload){
@@ -167,7 +191,10 @@ static class KitWorker
                 using var output=new FileStream(path,FileMode.CreateNew);
                 output.Write(Encoding.ASCII.GetBytes(name.StartsWith("ipset")?"203.0.113.113/32\r\n":"domain.example.abc\r\n"));
             }
-            if(!BrowserRoute.Trusted(driver)||KitSystem.Drivers().Length!=0||stop.WaitOne(0)||parent.HasExited)return 5;
+            if(!BrowserRoute.Trusted(driver))return 5;
+            var conflict=KitSystem.Occupancy(KitSystem.Count("winws2")+KitSystem.Count("winws")+KitSystem.Count("ciadpi"),KitSystem.Drivers(),false);
+            if(conflict!=Fault.None)return 64+(int)conflict;
+            if(stop.WaitOne(0)||parent.HasExited)return 3;
             var psi=new ProcessStartInfo(Path.Combine(bin,"winws2.exe")){
                 WorkingDirectory=bin,UseShellExecute=false,CreateNoWindow=true,
                 Arguments=$"--wf-raw-filter=\"ifIdx=={index} and !loopback\" "+rules};
@@ -181,11 +208,16 @@ static class KitWorker
             child=Process.Start(psi)??throw new IOException();
             var clock=Stopwatch.StartNew();
             if(!ByeDpi.AssignProcessToJobObject(job,child.Handle)||child.WaitForExit(1200))return 6;
-            var live=KitSystem.Drivers();
-            if(live.Length!=1||live[0].State!="Running"||!driver.Equals(live[0].Path,StringComparison.OrdinalIgnoreCase)||child.HasExited)return 7;
+            bool OwnedDriver()=>KitSystem.Drivers() is [{State:"Running"} d]&&driver.Equals(d.Path,StringComparison.OrdinalIgnoreCase);
+            if(!OwnedDriver()||child.HasExited)return 7;
             ready.Set();
+            long nextCheck=Environment.TickCount64+3000;
             while(clock.Elapsed.TotalSeconds<300&&!parent.HasExited&&!stop.WaitOne(250)){
                 if(child.HasExited)return 8;
+                if(Environment.TickCount64>=nextCheck){
+                    if(!OwnedDriver())return 7;
+                    nextCheck=Environment.TickCount64+3000;
+                }
                 if(renew?.WaitOne(0)==true)clock.Restart();
             }
             return 0;

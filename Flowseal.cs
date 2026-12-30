@@ -1,5 +1,7 @@
 namespace Flow;
 
+enum AltState { Stopped, Starting, AwaitingUac, Running, Stopping, Error }
+
 // Only the explicit UI trial can create a worker. Normal adapter operations can
 // attach to a ready worker. Only Smart measures service health after explicit approval.
 sealed class Flowseal : IEngine
@@ -20,8 +22,88 @@ sealed class Flowseal : IEngine
 #endif
     public Capabilities Capabilities { get; } = new(Trial.Adapter,3,[Trial.Profile],true,true);
     public string? Archive { get; private set; }
+#if NATIVE_KIT
+    internal const string PackageName="zapret-discord-youtube-2.0.0.zip";
+    internal static string PackagePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "StepErrrr","FlowDPI","engines","Flowseal","2.0.0",PackageName);
+    internal Fault PackageFault {get;private set;}=Fault.Missing;
+
+    static void CheckPackage(string path){
+        if(KitWorker.Verify(path)!=41)throw new EngineException(Fault.Integrity);
+    }
+
+    // Keep the original pinned container intact. Only the approved worker stages executables.
+    internal void Import(string source,string? destination=null){
+        if(worker!=null||Blocked)throw new EngineException(Fault.Conflict);
+        if(!source.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))throw new EngineException(Fault.Arguments);
+        string target=destination??PackagePath;
+        using var locked=LockFile(source,ZipHash);
+        CheckPackage(source);
+        if(!string.Equals(source,target,StringComparison.OrdinalIgnoreCase)){
+            string dir=Path.GetDirectoryName(target)!;
+            Directory.CreateDirectory(dir);
+            if(File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint)||
+               File.Exists(target)&&File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint))
+                throw new EngineException(Fault.Integrity);
+            string temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".zip");
+            try{
+                File.Copy(source,temp,false);
+                CheckPackage(temp);
+                File.Move(temp,target,true);
+            }finally{if(File.Exists(temp))File.Delete(temp);}
+        }
+        CheckPackage(target);
+        Archive=target;
+        PackageFault=Fault.None;
+    }
+
+    internal bool Discover(string sidecar,string? destination=null){
+        if(worker!=null||Blocked)return false;
+        string target=destination??PackagePath;
+        Archive=null;
+        PackageFault=Fault.Missing;
+        foreach(var path in new[]{target,sidecar}){
+            if(!File.Exists(path))continue;
+            try{
+                if(path==target){CheckPackage(path);Archive=path;PackageFault=Fault.None;}
+                else Import(path,target);
+                return true;
+            }
+            catch(Exception e) when(e is InvalidDataException or IOException or UnauthorizedAccessException){
+                PackageFault=e is EngineException or InvalidDataException?Fault.Integrity:Fault.Conflict;
+            }
+        }
+        return false;
+    }
+#endif
     public bool Blocked { get; private set; }
     Process? worker;
+    internal AltState State {get;private set;}
+    internal Action? Changed;
+    internal void SetState(AltState state){
+        if(State==state)return;
+        State=state;
+        Changed?.Invoke();
+    }
+    internal int? ExitCode {get;private set;}
+    internal static Fault WorkerFailure(int code){
+        if(code>=64&&Enum.IsDefined((Fault)(code-64))&&code!=64)return (Fault)(code-64);
+        return code switch{
+            2=>Fault.Permissions,4=>Fault.OldStage,5=>Fault.Integrity,6 or 8=>Fault.Exited,
+            7=>Fault.Driver,9=>Fault.Busy,_=>Fault.Worker
+        };
+    }
+#if NATIVE_KIT
+    internal static async Task EnsureHost(CancellationToken t){
+        if(KitSystem.Admin)throw new EngineException(Fault.ElevatedUI);
+        long start=Environment.TickCount64;
+        Fault host;
+        try{host=await Task.Run(()=>KitSystem.Preflight(out _),t).WaitAsync(TimeSpan.FromSeconds(8),t);}
+        finally{HealthTiming.Record("alt.preflight",start);}
+        t.ThrowIfCancellationRequested();
+        if(host!=Fault.None)throw new EngineException(host);
+    }
+#endif
     EventWaitHandle? ready,stop,dirty,renew;
     internal void Renew(){
         if(!Healthy()||renew==null)throw new EngineException(Fault.Exited);
@@ -82,41 +164,65 @@ sealed class Flowseal : IEngine
     public async Task Prepare(CancellationToken t,bool smart=false)
     {
         t.ThrowIfCancellationRequested();
-        if(worker!=null || Blocked || Archive==null)throw new EngineException(Fault.Conflict);
+        if(worker!=null)throw new EngineException(Fault.Busy);
+        if(Blocked)throw new EngineException(Fault.Cleanup);
+        if(Archive==null)throw new EngineException(Fault.Missing);
+        ExitCode=null;
+        SetState(AltState.Starting);
 #if !NATIVE_KIT
         using var script=LockFile(Script,ScriptHash);
 #elif !FLOW_TESTS
-        if(KitSystem.Admin || !KitSystem.Physical(out _) || !KitSystem.Defender())throw new EngineException(Fault.Conflict);
+        await EnsureHost(t);
 #endif
         using var zip=LockFile(Archive,ZipHash);
         string id=Guid.NewGuid().ToString("N");
         EventWaitHandle Signal(string name)=>new(false,EventResetMode.ManualReset,@"Local\FlowDPI-"+id+"-"+name);
         ready=Signal("ready");stop=Signal("stop");dirty=Signal("dirty");
+        using var cancelStartup=t.Register(()=>stop.Set());
         if(smart)renew=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\FlowDPI-"+id+"-renew");
         var psi=Request(Archive,id,smart);
 #if FLOW_TESTS
         // Never allow a test build to invoke runas.
         psi=new ProcessStartInfo(Environment.ProcessPath!,"--test --trial-stub "+id){UseShellExecute=false,CreateNoWindow=true};
 #endif
-        try{worker=await Task.Run(()=>Process.Start(psi),t) ?? throw new EngineException(Fault.Worker);}
-        catch(System.ComponentModel.Win32Exception e) when(e.NativeErrorCode==1223){throw new OperationCanceledException();}
+        SetState(AltState.AwaitingUac);
+        long launched=Environment.TickCount64;
+        try{
+#if FLOW_TESTS
+            if(Environment.GetEnvironmentVariable("FLOWDPI_STUB_FAILURE")=="cancel")throw new System.ComponentModel.Win32Exception(1223);
+#endif
+            worker=await Task.Run(()=>Process.Start(psi),t) ?? throw new EngineException(Fault.Worker);
+        }
+        catch(System.ComponentModel.Win32Exception e) when(e.NativeErrorCode==1223){throw new EngineException(Fault.ApprovalCancelled);}
+        finally{HealthTiming.Record("alt.elevation",launched);}
+        t.ThrowIfCancellationRequested();
+        SetState(AltState.Starting);
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(t);
         limit.CancelAfter(TimeSpan.FromSeconds(35));
+        long waiting=Environment.TickCount64;
         try{
             while(!Healthy()){
-                if(worker.HasExited)throw new EngineException(Fault.Worker);
+                if(worker.HasExited)throw new EngineException(WorkerFailure(worker.ExitCode));
                 await Task.Delay(150,limit.Token);
             }
         }catch(OperationCanceledException) when(!t.IsCancellationRequested){throw new EngineException(Fault.Timeout);}
+        finally{HealthTiming.Record("alt.ready",waiting,Healthy()?"ready":"failed");}
     }
     public async Task Wait(CancellationToken t)
     {
         var child=worker!;
-        await child.WaitForExitAsync(t);
-        if(child.ExitCode!=0)throw new EngineException(Fault.Worker);
+        var exit=child.WaitForExitAsync(t);
+        while(!exit.IsCompleted&&Healthy()){
+            t.ThrowIfCancellationRequested();
+            await Task.WhenAny(exit,Task.Delay(500,t));
+        }
+        SetState(AltState.Stopping);
+        await exit;
+        if(child.ExitCode!=0)throw new EngineException(WorkerFailure(child.ExitCode));
     }
     public async Task Stop()
     {
+        SetState(AltState.Stopping);
         stop?.Set();
         if(worker!=null){
             try{await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(35));}
@@ -125,24 +231,40 @@ sealed class Flowseal : IEngine
     }
     public Task Cleanup()
     {
-        if(Blocked || worker is { HasExited:false } || dirty?.WaitOne(0)==true){
+        if(worker is { HasExited:false }){
             Blocked=true;throw new EngineException(Fault.Cleanup);
         }
+        Blocked|=dirty?.WaitOne(0)==true;
+        if(worker!=null)ExitCode=worker.ExitCode;
         worker?.Dispose();worker=null;
         renew?.Dispose();renew=null;
         ready?.Dispose();ready=null;stop?.Dispose();stop=null;dirty?.Dispose();dirty=null;
+        if(Blocked)throw new EngineException(Fault.Cleanup);
         return Task.CompletedTask;
     }
 }
 
 partial class Core
 {
+    int trialInFlight;
     public async Task TrialRun(Flowseal trial,CancellationToken t,Func<CancellationToken,Task>? observe=null)
     {
-        if(Stage!=Stage.Idle)throw new EngineException(Fault.Conflict);
+        if(Stage!=Stage.Idle||Interlocked.CompareExchange(ref trialInFlight,1,0)!=0)
+            throw new EngineException(Fault.Busy);
+        var final=AltState.Stopped;
+        try{await RunOwnedTrial(trial,t,observe);}
+        catch(OperationCanceledException){throw;}
+        catch(EngineException e) when(e.Kind==Fault.ApprovalCancelled){throw;}
+        catch{final=AltState.Error;throw;}
+        finally{Interlocked.Exchange(ref trialInFlight,0);trial.SetState(final);}
+    }
+    async Task RunOwnedTrial(Flowseal trial,CancellationToken t,Func<CancellationToken,Task>? observe)
+    {
         try{
             await trial.Prepare(t,observe!=null);
             await session.Start(Flowseal.Trial,t);
+            if(!trial.Healthy())throw new EngineException(Fault.Exited);
+            trial.SetState(AltState.Running);
             report(Phase.Test,"trial");
             if(observe==null)await trial.Wait(t);
             else{
@@ -156,8 +278,11 @@ partial class Core
                 await done;
             }
         }finally{
-            if(Stage==Stage.Idle){try{await trial.Stop();}finally{await trial.Cleanup();}}
-            else await session.Stop();
+            long start=Environment.TickCount64;
+            try{
+                if(Stage==Stage.Idle){try{await trial.Stop();}finally{await trial.Cleanup();}}
+                else await session.Stop();
+            }finally{HealthTiming.Record("alt.stop",start,trial.Blocked?"blocked":"released");}
         }
     }
 }

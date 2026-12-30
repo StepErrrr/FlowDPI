@@ -2,7 +2,8 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 namespace Flow;
 
-enum Fault { None, Quarantined, Port, Handshake, Unsupported, Missing, DriverMissing, Integrity, Permissions, Conflict, Version, Arguments, Driver, Timeout, Exited, Cleanup, Worker }
+enum Fault { None, Quarantined, Port, Handshake, Unsupported, Missing, DriverMissing, Integrity, Permissions, Conflict, Version, Arguments, Driver, Timeout, Exited, Cleanup, Worker,
+    Tunnel, Route, Protection, FilterProcess, OtherDriver, StaleDriver, OldStage, Busy, ApprovalCancelled, ElevatedUI, NetworkChanged }
 class EngineException(Fault kind) : IOException(kind.ToString()) { public Fault Kind => kind; }
 
 class Engine : IEngine

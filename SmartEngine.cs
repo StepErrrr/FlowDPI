@@ -45,13 +45,13 @@ partial class Core
     }
     internal int SmartDelay()=>HistoryFor(Id,Current).Interval(Last?.Ms);
 
-    void Learn(Plan plan,bool ok,int affected,RepairCause cause){
+    void Learn(Plan plan,bool ok,int affected,RepairCause cause,int elapsed){
 #if !FLOW_TESTS
         if(Last==null||stableNetwork==null||Id==""||Suppress(Last))return;
         var last=mem.Log.LastOrDefault(x=>x.Id==Id&&x.Key==plan&&x.Affected!=null&&!x.Trial);
         if(cause==RepairCause.None&&last!=null&&last.Ok==ok&&last.Affected==affected&&
             (!ok||Remembered()==plan)&&DateTime.UtcNow-last.At<TimeSpan.FromMinutes(2))return;
-        Append(plan,ok,Last.Ms,cause!=RepairCause.None,timedOut:Last.TimedOut,reason:cause,affected:affected);
+        Append(plan,ok,Last.Ms,cause!=RepairCause.None,elapsed:elapsed,timedOut:Last.TimedOut,reason:cause,affected:affected);
 #endif
     }
 
@@ -73,39 +73,69 @@ partial class Core
     }
     internal void MarkRollback()=>RolledBack=true;
 
-    // Two consecutive failures of the same service are required before recovery.
-    // Unknown connectivity and intermittent results leave the current engine alone.
-    internal async Task<bool?> SmartMeasure(CancellationToken t,RepairCause cause=RepairCause.None){
+    long failedAt;
+    string? failedNetwork;
+    int failedGeneration;
+    internal bool RecentDirectFailure()=>Current==Plan.Direct&&Id!=""&&Id==failedNetwork&&
+        failedGeneration==Volatile.Read(ref generation)&&Environment.TickCount64-failedAt<30000;
+
+    internal static int RetrySeconds(int retry)=>retry switch{0=>10,1=>20,_=>60};
+    internal async Task<bool?> AltHealth(CancellationToken t){
+        if(Current!=Flowseal.Trial||!session.Healthy)throw new EngineException(Fault.Exited);
+        var result=await SmartMeasure(t);
+        if(result!=false)return result;
+        if(!BeginAltRecovery())return false;
+        await Task.Delay(1000,t);
+        return await SmartMeasure(t,RepairCause.ServiceFailure);
+    }
+
+    // On ALT12, false is reserved for confirmed loss of BOTH services.
+    internal async Task<bool?> SmartMeasure(CancellationToken cancel,RepairCause cause=RepairCause.None){
         if(Interlocked.Exchange(ref busy,1)!=0)throw new InvalidOperationException("busy");
+        long start=Environment.TickCount64;
+        var plan=Current;
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(cause==RepairCause.ServiceFailure?10000:20000);
+        var t=limit.Token;
+        failedNetwork=null;
         try{
             var epoch=Volatile.Read(ref generation);
+            Last=null;
             if(!await WaitForNetwork(t))return null;
-            var plan=Current;
             if(plan!=Plan.Direct&&plan!=Flowseal.Trial)throw new EngineException(Fault.Conflict);
             Sample? previous=null;
             int affected=0;
             for(int i=0;i<3;i++){
-                if(previous!=null&&(!previous.Good||cause!=RepairCause.None))await Task.Delay(1500,t);
-                if(epoch!=Volatile.Read(ref generation))return null;
+                if(previous!=null&&(!previous.Good||cause!=RepairCause.None))await Task.Delay(500 << (i-1),t);
+                if(epoch!=Volatile.Read(ref generation)){Last=null;return null;}
                 var sample=await Read(t);
                 if(epoch!=Volatile.Read(ref generation)){Last=null;return null;}
+                if(plan!=Plan.Direct&&!session.Healthy)throw new EngineException(Fault.Exited);
                 if(Suppress(sample))return null;
                 affected|=sample.Mask;
-                if(plan!=Plan.Direct&&!session.Healthy)throw new EngineException(Fault.Exited);
-                if(sample.Good&&(previous?.Good==true||cause==RepairCause.None&&(Alive||plan==Plan.Direct))){
+                if(plan==Flowseal.Trial&&sample.Partial)return null;
+                if(sample.Good&&(plan==Flowseal.Trial||previous?.Good==true||cause==RepairCause.None)){
                     if(plan!=Plan.Direct&&!Alive&&!session.Confirm())throw new EngineException(Fault.Exited);
                     if(plan!=Plan.Direct){Snapshot=plan;snapshotNetwork=Id;}
-                    Learn(plan,true,affected,cause);
+                    Learn(plan,true,affected,cause,(int)(Environment.TickCount64-start));
                     return true;
                 }
-                if(previous!=null&&(previous.Mask&sample.Mask)!=0){
-                    Learn(plan,false,previous.Mask&sample.Mask,cause);
+                if((previous!=null&&(previous.Mask&sample.Mask)!=0)||plan==Flowseal.Trial&&cause==RepairCause.ServiceFailure){
+                    Learn(plan,false,previous==null?sample.Mask:previous.Mask&sample.Mask,cause,(int)(Environment.TickCount64-start));
+                    if(plan==Plan.Direct&&cause==RepairCause.None){
+                        failedAt=Environment.TickCount64;failedGeneration=epoch;failedNetwork=Id;
+                    }
                     return false;
                 }
                 previous=sample;
             }
             return null;
-        }finally{Volatile.Write(ref busy,0);}
+        }catch(OperationCanceledException) when(!cancel.IsCancellationRequested&&limit.IsCancellationRequested){
+            Last=null;HealthTiming.Record("deadline",start,cause.ToString());return null;
+        }finally{
+            Volatile.Write(ref busy,0);
+            HealthTiming.Record(plan.Adapter+"."+cause,start,cancel.IsCancellationRequested?"cancelled":Last is {} observed?"mask="+observed.Mask:"unknown");
+        }
     }
 
 }

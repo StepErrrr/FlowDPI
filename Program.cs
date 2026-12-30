@@ -8,6 +8,7 @@ class Program
     [STAThread]
     static int Main(string[] args)
     {
+        long startup=Environment.TickCount64;
         try
         {
 #if NATIVE_KIT && !FLOW_TESTS
@@ -26,11 +27,12 @@ class Program
 #endif
             using var unique = new Mutex(true, @"Local\FlowDPI.StepErrrr", out bool owner);
             if (!owner) return 1;
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-092-Validation");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-092-Fix3");
 #if FLOW_TESTS
             if (args.Length == 2 && (args[0] is "--smoke" or "--bench")) dir = Path.GetFullPath(args[1]);
 #endif
             Directory.CreateDirectory(dir);
+            HealthTiming.FilePath=Path.Combine(dir,"health.log");
             var db = new Store(Path.Combine(dir, "profiles.db"));
             var memory=db.Load();
             var initialNetwork=Task.Run(()=>{
@@ -39,6 +41,11 @@ class Program
             });
             var app = new Application();
             var shell = new Shell(db,memory,new IEngine[] { new Engine(),new ByeDpi() },initialNetwork);
+            void FirstFrame(object? sender,EventArgs e){
+                shell.ContentRendered-=FirstFrame;
+                HealthTiming.Record("ui.ready",startup);
+            }
+            shell.ContentRendered+=FirstFrame;
 #if NATIVE_KIT && !FLOW_TESTS
             if(args is ["--kit-app"])shell.OpenKit();
 #endif
