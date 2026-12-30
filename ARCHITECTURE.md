@@ -1,4 +1,17 @@
-# FlowDPI 0.4.2 architecture
+# FlowDPI 0.8.0 Preview
+
+## Windows x64 · сборка и выпуск
+
+1. Чистое дерево исходников, штатный SDK 10.0.405 и PowerShell 7 на Windows x64. Сохраните исходные окончания строк. Зависимости и контрольные суммы указаны в dependencies.json и THIRD_PARTY_NOTICES.md. Официальный архив Flowseal 2.0.0 берётся отдельно или из переносимого комплекта. Не извлекайте его содержимое вручную.
+2. Запустите команду сборки из README. Режим Smart включает NativeKit и YouTubeAlt12. Скрипт проверяет архив, запускает тесты, проверяет опубликованные библиотеки по подписанным пакетам и формирует манифест. Список файлов упорядочен, даты записей ZIP фиксированы. Для проверки воспроизводимости сравните SHA-256 двух независимых чистых сборок с одной версией SDK и PowerShell до подписания. Совпадение между разными машинами не гарантируется.
+3. Для установщика используйте тот же каталог bin/smart и проверенный Inno Setup 6 с поддержкой x64compatible. Команда `ISCC.exe Setup.iss` создаёт отдельный установщик в dist. Установка только для текущего пользователя, без службы и установки драйвера. Запуск при входе и ярлык на рабочем столе включаются по выбору пользователя. Перед выпуском проверьте установку, удаление и повторный запуск в чистой системе.
+4. Русский и английский интерфейсы сохраняются в приложении и Setup.iss. Проверяйте все страницы, лоток и сообщения при недоступности сети в обоих языках.
+
+## Восстановление
+
+При старте определение сети идёт параллельно с инициализацией окна. Перед измерением сеть проверяется заново. Смена адреса и доступности сети объединяется в одно ожидание. Событие питания задаёт паузу 5 с, смена сети 1,8 с. После трёх ожиданий без стабилизации замер откладывается. Результаты, пересёкшие смену сети, не попадают в историю. При нарушении условий безопасности наблюдение прекращается. Для перезапуска привилегированного сеанса требуется новое подтверждение.
+
+## Архитектура 0.4.2
 
 Validation.cs manages a fixed-target comparison run. It pins a resolved IPv4 per destination in memory, checks socket ownership, negotiates SOCKS5 and delegates TLS and HTTP to SocketsHttpHandler. Its plaintext stream filter marks completion of TLS without reading payloads. Adaptive.cs stages observations until the full comparison completes and rechecks the network before committing the SQLite snapshot. EvidenceUI.cs renders stage results and offers explicit, local report export. BrowserRoute.cs performs its own bounded remote check during a browser test only. See REAL_NETWORK_VALIDATION.md and TEST_EVIDENCE_FORMAT.md.
 

@@ -1,25 +1,27 @@
 #ifndef Payload
-#define Payload "publish"
+#define Payload "bin\smart"
 #endif
 [Setup]
-AppId=StepErrrr.FlowDPI
-AppName=FlowDPI
-AppVersion=0.1.0
+AppId=StepErrrr.FlowDPI.Preview080
+AppMutex=Local\FlowDPI.StepErrrr
+AppName=FlowDPI 0.8.0 Preview
+AppVersion=0.8.0
 AppPublisher=StepErrrr
-DefaultDirName={localappdata}\Programs\FlowDPI
-DefaultGroupName=FlowDPI
+DefaultDirName={localappdata}\Programs\FlowDPI-0.8.0-Preview
+DisableDirPage=yes
+DefaultGroupName=FlowDPI 0.8.0 Preview
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=dist
-OutputBaseFilename=FlowDPI-0.1.0-x64
+OutputBaseFilename=FlowDPI-0.8.0-preview-setup-win-x64
 SetupIconFile=Flow.ico
-UninstallDisplayIcon={app}\FlowDPI.exe
+UninstallDisplayIcon={app}\FlowDPI\FlowDPI.exe
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=yes
-CloseApplications=yes
+CloseApplications=no
 RestartApplications=no
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
@@ -29,33 +31,22 @@ Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 [CustomMessages]
 en.Startup=Launch FlowDPI at sign-in
 ru.Startup=Запускать FlowDPI при входе в Windows
-en.Disclosure=Installs FlowDPI and .NET for this user. The optional packet engine is separate and requires administrator permission.
-ru.Disclosure=FlowDPI и .NET устанавливаются для текущего пользователя. Дополнительный сетевой движок устанавливается отдельно и требует прав администратора.
+en.Disclosure=Per-user install with a private .NET runtime. No driver is installed by setup. Starting ALT12 requires separate approval.
+ru.Disclosure=Установка для текущего пользователя с локальной средой .NET. Установщик не загружает драйвер. Для ALT12 потребуется отдельное подтверждение.
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Name: "startup"; Description: "{cm:Startup}"; Flags: unchecked
 [Files]
 Source: "{#Payload}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs
-Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 [Icons]
-Name: "{group}\FlowDPI"; Filename: "{app}\FlowDPI.exe"
-Name: "{autodesktop}\FlowDPI"; Filename: "{app}\FlowDPI.exe"; Tasks: desktopicon
+Name: "{group}\FlowDPI 0.8.0 Preview"; Filename: "{app}\FlowDPI\FlowDPI.exe"
+Name: "{autodesktop}\FlowDPI 0.8.0 Preview"; Filename: "{app}\FlowDPI\FlowDPI.exe"; Tasks: desktopicon
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FlowDPI"; ValueData: """{app}\FlowDPI.exe"""; Tasks: startup; Flags: uninsdeletevalue
-[UninstallDelete]
-Type: files; Name: "{localappdata}\StepErrrr\FlowDPI\profiles.db"
-Type: files; Name: "{localappdata}\StepErrrr\FlowDPI\profiles.db-journal"
-Type: dirifempty; Name: "{localappdata}\StepErrrr\FlowDPI"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FlowDPI-080-Preview"; ValueData: """{app}\FlowDPI\FlowDPI.exe"""; Tasks: startup; Flags: uninsdeletevalue
 [Code]
 procedure InitializeWizard;
 begin
   WizardForm.WelcomeLabel2.Caption := ExpandConstant('{cm:Disclosure}');
 end;
 
-procedure CurUninstallStepChanged(Step: TUninstallStep);
-begin
-  if Step = usUninstall then
-    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'FlowDPI');
-end;
+

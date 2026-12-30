@@ -20,6 +20,8 @@ partial class Shell : Window
     bool engineLost;
     bool measuredViaProxy;
     readonly F.NotifyIcon tray = new();
+    readonly BitmapSource brandIcon;
+    bool initialized;
     readonly SemaphoreSlim change = new(0, 1);
     CancellationTokenSource? active;
     Phase phase;
@@ -143,35 +145,49 @@ partial class Shell : Window
         }
         else Background = dark ? B("101928") : B("E9F1FA");
     }
-    public Shell(Store store, Memory memory, IEnumerable<IEngine> adapters)
+    public Shell(Store store, Memory memory, IEnumerable<IEngine> adapters,Task<string> initialNetwork)
     {
         prefs = memory; db = store;
         proxy=adapters.OfType<ByeDpi>().Single();
         proxy.Configure(new(prefs.ProxyHost,prefs.ProxyPort));
-        if(prefs.Smart||proxy.Detect()!=Fault.None)prefs.UseProxy=false;
+        if(prefs.Smart||prefs.UseProxy&&proxy.Detect()!=Fault.None)prefs.UseProxy=false;
 #if YT_ALT12 && !FLOW_TESTS
         if(File.Exists(KitConsole.Archive)){
             try{trial.Configure(KitConsole.Archive);}catch(EngineException){/* unavailable until verified */}
         }
 #endif
-        core = new(memory, Flowseal.Installed?adapters.Append(trial):adapters, Probes.Run, Save, Status){Id=prefs.Network()};
+        core = new(memory, Flowseal.Installed?adapters.Append(trial):adapters, Probes.Run, Save, Status);
         foreach(var app in browsers)app.Changed+=()=>{if(!closing)Draw();};
         proxy.Lost+=()=>Dispatcher.InvokeAsync(()=>{
             if(active==null||active.IsCancellationRequested||!prefs.UseProxy||proxy.Healthy()||trialRunning||prefs.Smart&&core.Current.Adapter!=ByeDpi.Id)return;
             engineLost=true;
             foreach(var app in browsers)app.Dispose();
             Status(Phase.Recover,"repair");
-            Changed(null,EventArgs.Empty);
+            WakeMonitor();
         });
         Width = 882; Height = 804; MinWidth = 740; MinHeight = 590; Title = "FlowDPI";
         FontFamily = new("Segoe UI Variable, Segoe UI"); WindowStartupLocation = WindowStartupLocation.CenterScreen;
         tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        brandIcon=Imaging.CreateBitmapSourceFromHIcon(tray.Icon!.Handle,Int32Rect.Empty,BitmapSizeOptions.FromWidthAndHeight(40,40));
+        brandIcon.Freeze();
         tray.DoubleClick += (_, _) => Open();
-        SourceInitialized += (_, _) => { Theme(); Draw(); tray.Visible = true; };
+        SourceInitialized += (_, _) => {
+            initialized=true;
+            if(initialNetwork.IsCompletedSuccessfully)core.Id=initialNetwork.Result;
+            Theme();Draw();
+        };
+        ContentRendered += async (_,_)=>{
+            if(closing)return;
+            Menu();tray.Visible=true;
+            if(core.Id!=""||active!=null)return;
+            var id=await initialNetwork;
+            if(!closing&&active==null&&core.Id==""&&networkEvent==0&&id!=""){core.Id=id;Draw();}
+        };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && prefs.Tray) Hide(); Draw(); };
         IsVisibleChanged += (_, _) => { if (IsInitialized && IsLoaded) Draw(); };
         NetworkChange.NetworkAddressChanged += Changed;
         NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
+        SystemEvents.PowerModeChanged+=PowerChanged;
         Closing += async (_, e) =>
         {
             if (closing) return;
@@ -179,17 +195,24 @@ partial class Shell : Window
             while (active != null) await Task.Delay(60);
             await Task.Yield();
             if (closing) return;
-            closing = true; NetworkChange.NetworkAddressChanged -= Changed; NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged; tray.Dispose(); Close();
+            closing = true; NetworkChange.NetworkAddressChanged -= Changed; NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged; SystemEvents.PowerModeChanged-=PowerChanged;
+            var icon=tray.Icon;
+            tray.ContextMenuStrip?.Dispose();tray.Dispose();icon?.Dispose();Close();
         };
+    }
+    void PowerChanged(object sender,PowerModeChangedEventArgs e){
+        if(e.Mode is PowerModes.Suspend or PowerModes.Resume)Changed(sender,e);
     }
     void AvailabilityChanged(object? sender,NetworkAvailabilityEventArgs e)=>Changed(sender,e);
     int networkEvent;
+    void WakeMonitor(){if(change.CurrentCount==0)try{change.Release();}catch(SemaphoreFullException){}}
     void Changed(object? sender, EventArgs e){
-        if(change.CurrentCount==0)try{change.Release();}catch(SemaphoreFullException){}
+        core.NetworkTransition(e is PowerModeChangedEventArgs);
+        WakeMonitor();
         int generation=Interlocked.Increment(ref networkEvent);
         Dispatcher.InvokeAsync(async ()=>{
             if(active!=null||closing)return;
-            await Task.Delay(1500);
+            if(!await core.WaitForNetwork(default))return;
             if(generation==Volatile.Read(ref networkEvent)&&active==null&&!closing)RefreshNetwork();
         });
     }
@@ -296,8 +319,7 @@ partial class Shell : Window
                 }
                 if (await change.WaitAsync(TimeSpan.FromSeconds(ok ? (prefs.Smart?core.SmartDelay():90) : 60 * failures), t))
                 {
-                    if(!engineLost)await Task.Delay(1800, t);
-                    if (!ok&&!engineLost) await Task.Delay(10000, t);
+                    if(!engineLost&&!await core.WaitForNetwork(t)){Status(Phase.Limited,"networkChanged");break;}
                 }
             }
         }
@@ -375,8 +397,9 @@ partial class Shell : Window
     UIElement? animated;
     void Draw()
     {
+        if(!initialized||closing)return;
         animated?.BeginAnimation(OpacityProperty, null); animated = null;
-        Menu();
+        if(tray.Visible)Menu();
         if (!IsVisible && IsLoaded || WindowState == WindowState.Minimized) { Content = null; return; }
         var root = new Grid { Background = dark ? B("96101A2B") : B("99E2EFFF") };
         Content = root;
@@ -384,7 +407,7 @@ partial class Shell : Window
         root.ColumnDefinitions.Add(new());
         var nav = Stack(root); nav.Margin = new(17, 26, 4, 0);
         var brand = Stack(nav, true); brand.Margin = new(7, 0, 0, 35);
-        brand.Children.Add(new Image { Source = Imaging.CreateBitmapSourceFromHIcon(tray.Icon!.Handle, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(40, 40)), Width = 34, Margin = new(0, 0, 10, 0) });
+        brand.Children.Add(new Image { Source = brandIcon, Width = 34, Margin = new(0, 0, 10, 0) });
         Text(brand, "FlowDPI", 22, Ink, true);
         string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D"];
         foreach(int i in new[]{0,7,1,2,3,4,5,6})

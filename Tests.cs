@@ -306,6 +306,36 @@ class Tests
         static Process Child(string cmd)=>Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--test "+cmd){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true})!;
 #if NATIVE_KIT
+        if(args.Contains("--stability")){
+            var stabilityDb=Path.Combine(Path.GetTempPath(),"FlowDPI-"+Guid.NewGuid().ToString("N")+".db");
+            try{
+                var db=new Store(stabilityDb);var prefs=db.Load();
+                db.Save(prefs);
+                var modified=File.GetLastWriteTimeUtc(stabilityDb);
+                using(var guard=File.Open(stabilityDb,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                    for(int i=0;i<100;i++)db.Save(prefs);
+                }
+                if(File.GetLastWriteTimeUtc(stabilityDb)!=modified)throw new IOException();
+                Console.WriteLine("PASS 100 unchanged SQLite saves skipped");
+                prefs.Language="ru";db.Save(prefs);
+                if(new Store(stabilityDb).Load().Language!="ru")throw new IOException();
+                Console.WriteLine("PASS changed settings persisted across reopen");
+                var watch=new Core(prefs,new ByeDpi(),_=>throw new Exception("unexpected traffic"),()=>throw new Exception("unexpected write"),(_,_)=>{});
+                watch.NetworkTransition(true);
+                using var stop=new CancellationTokenSource(50);
+                try{await watch.WaitForNetwork(stop.Token);throw new Exception("stop ignored");}catch(OperationCanceledException){}
+                Console.WriteLine("PASS resume wait cancellable");
+                for(int i=0;i<30;i++)watch.NetworkTransition();
+                var clock=Stopwatch.StartNew();
+                if(!await watch.WaitForNetwork(default)||clock.ElapsedMilliseconds<4000||watch.Alive||prefs.Log.Count!=0)throw new Exception("unstable transition");
+                Console.WriteLine("PASS 30 notifications coalesced, resume cooldown retained");
+                using var pendingRead=new CancellationTokenSource(500);
+                watch.NetworkTransition();
+                try{await watch.SmartMeasure(pendingRead.Token);throw new Exception("read during transition");}catch(OperationCanceledException){}
+                Console.WriteLine("PASS interrupted probe does not write");
+            }finally{File.Delete(stabilityDb);}
+            return 0;
+        }
         if(args.Contains("--smart")){SmartTests();return 0;}
         if(args.Contains("--yt-profile")){
             var archive=Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!;

@@ -1,5 +1,5 @@
-# FlowDPI 0.7.0 Preview
-- dev/0.7.0-adaptive from 25991a5. NativeKit=true and YouTubeAlt12=true. Separate StepErrrr/FlowDPI-070-Preview database.
-- Core.cs, SmartEngine.cs, Window.cs, Pages.cs. Per-network route and DNS fingerprint, path history, adaptive check cadence, service recovery evidence.
-- Release QA clean. 19 focused checks, 200 regression including 52 integration, 4 UI checks. ../../work/qa070/results.txt and ui.txt.
-- Pending independent network, ALT12/WinDivert, real playback, Discord voice, roaming and long-term performance. Stable 0.5.2 and 0.6.1 remain separate.
+# FlowDPI 0.8.0 Preview
+- dev/0.8.0-performance from 691c560. Separate StepErrrr/FlowDPI-080-Preview. Stable archives external to this tree.
+- Window.cs, SmartEngine.cs, Core.cs, Setup.iss. Startup overlap, bounded network settling, cached SQLite writes. Build with build.ps1 -Integration -SmartArchive as in README.md.
+- QA Release build clean. 24 targeted checks passed. Final regression log bin/qa-smart/results.txt, status in external QA report.
+- Pending physical sleep, interface handover, live WinDivert and long soak. Installer definition requires independent build and validation.

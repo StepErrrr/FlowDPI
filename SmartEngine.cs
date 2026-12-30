@@ -3,6 +3,26 @@ namespace Flow;
 partial class Core
 {
     Func<bool>? stableNetwork;
+    long quietUntil;
+    int generation;
+    internal void NetworkTransition(bool power=false){
+        Interlocked.Increment(ref generation);
+        long now=Environment.TickCount64,until=now+(power?5000:1800);
+        long old;
+        do{
+            old=Volatile.Read(ref quietUntil);
+            if(old>=until)return;
+        }while(Interlocked.CompareExchange(ref quietUntil,until,old)!=old);
+    }
+    internal async Task<bool> WaitForNetwork(CancellationToken t){
+        for(int i=0;i<3;i++){
+            t.ThrowIfCancellationRequested();
+            long remaining=Volatile.Read(ref quietUntil)-Environment.TickCount64;
+            if(remaining<=0)return true;
+            await Task.Delay(TimeSpan.FromMilliseconds(remaining),t);
+        }
+        return Environment.TickCount64>=Volatile.Read(ref quietUntil);
+    }
     internal void GuardNetwork(Func<bool>? stable)=>stableNetwork=stable;
     void CheckNetwork(){
         if(stableNetwork!=null&&(Id.Length==0||!stableNetwork()))throw new EngineException(Fault.Conflict);
@@ -58,12 +78,17 @@ partial class Core
     internal async Task<bool?> SmartMeasure(CancellationToken t,RepairCause cause=RepairCause.None){
         if(Interlocked.Exchange(ref busy,1)!=0)throw new InvalidOperationException("busy");
         try{
+            var epoch=Volatile.Read(ref generation);
+            if(!await WaitForNetwork(t))return null;
             var plan=Current;
             if(plan!=Plan.Direct&&plan!=Flowseal.Trial)throw new EngineException(Fault.Conflict);
             Sample? previous=null;
             int affected=0;
             for(int i=0;i<3;i++){
+                if(previous!=null&&(!previous.Good||cause!=RepairCause.None))await Task.Delay(1500,t);
+                if(epoch!=Volatile.Read(ref generation))return null;
                 var sample=await Read(t);
+                if(epoch!=Volatile.Read(ref generation)){Last=null;return null;}
                 if(Suppress(sample))return null;
                 affected|=sample.Mask;
                 if(plan!=Plan.Direct&&!session.Healthy)throw new EngineException(Fault.Exited);

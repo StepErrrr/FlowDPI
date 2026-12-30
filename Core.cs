@@ -32,7 +32,7 @@ class Probes
     static readonly HttpClient client = new(new SocketsHttpHandler { UseProxy=false, AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.Zero }) { MaxResponseContentBufferSize = 65536, Timeout = TimeSpan.FromSeconds(7) };
 #endif
 #if !FLOW_TESTS
-    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.7.0");
+    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.8.0");
 #endif
     static async Task<int?> Check(string url, CancellationToken token,HttpClient http,Action timeout)
     {
@@ -153,7 +153,7 @@ class Probes
         handler.SslOptions.RemoteCertificateValidationCallback=Lab.Validate;
 #endif
         using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(7),MaxResponseContentBufferSize=65536};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.7.0");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.8.0");
         return await Collect(http,proxy,t);
     }
     static async Task<Sample> Collect(HttpClient http,IWebProxy? proxy,CancellationToken token)
@@ -289,6 +289,8 @@ class Memory
 class Store(string file)
 {
     const string Lib = "winsqlite3.dll";
+    byte[]? savedHash;
+    DateTime savedAt;
     [DllImport(Lib)] static extern int sqlite3_open([MarshalAs(UnmanagedType.LPUTF8Str)] string path, out nint db);
     [DllImport(Lib)] static extern int sqlite3_close(nint db);
     delegate int Callback(nint ctx, int count, nint vals, nint names);
@@ -309,11 +311,20 @@ class Store(string file)
     {
         var s = Exec("SELECT CASE WHEN length(data)<=524288 THEN data ELSE 'invalid' END FROM state WHERE id=1");
         if (s == null || s == "1") return new(){Smart=true};
-        var m = JsonSerializer.Deserialize<Memory>(Convert.FromBase64String(s)) ?? throw new InvalidDataException();
+        var bytes=Convert.FromBase64String(s);
+        var m = JsonSerializer.Deserialize<Memory>(bytes) ?? throw new InvalidDataException();
         if (m.PowerBrowser is {} app&&!Enum.IsDefined(app)||!Enum.IsDefined(m.Scope)||m.Readings==null||m.Readings.Count>210||m.Readings.Any(x=>x==null||!x.Valid())||!Applications.Valid(m.Clients)||!new ProxyEndpoint(m.ProxyHost,m.ProxyPort).Valid || m.Language is not ("ru" or "en" or "auto") || m.Theme is < 0 or > 2 || m.Log == null || m.Log.Count > 400 || m.Log.Any(x => x == null || (x.Adapter == null) != (x.Profile == null) || (x.Adapter != null && (!Plan.ValidKey(x.Adapter) || !Plan.ValidKey(x.Profile) || (x.Adapter == "direct" ? x.Key != Plan.Direct : x.Mask == 0))) || !Enum.IsDefined(x.Strategy) || x.Id?.Length != 16 || x.Id.Any(c => !Uri.IsHexDigit(c)) || x.Mask is < 0 or > 3 || x.Affected is <0 or >3 || !Enum.IsDefined(x.Scope)||!Enum.IsDefined(x.StartFault)||!Enum.IsDefined(x.Reason)||!Enum.IsDefined(x.Result)||x.BaselineMs is <0 or >120000||x.CpuMs is <0 or >10000000||x.WorkingKiB is <0 or >100000000||x.DurationMs is <0 or >180000 || x.Ms is < 0 or > 120000) || Convert.FromHexString(m.Salt).Length != 32) throw new InvalidDataException();
+        savedHash=SHA256.HashData(bytes);savedAt=File.GetLastWriteTimeUtc(file);
         return m;
     }
-    public void Save(Memory m) => Exec("REPLACE INTO state VALUES(1,'" + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(m)) + "')");
+    public void Save(Memory m){
+        var bytes=JsonSerializer.SerializeToUtf8Bytes(m);
+        if(bytes.Length>393216)throw new InvalidDataException();
+        var hash=SHA256.HashData(bytes);
+        if(savedHash!=null&&hash.AsSpan().SequenceEqual(savedHash)&&File.Exists(file)&&File.GetLastWriteTimeUtc(file)==savedAt)return;
+        Exec("REPLACE INTO state VALUES(1,'" + Convert.ToBase64String(bytes) + "')");
+        savedHash=hash;savedAt=File.GetLastWriteTimeUtc(file);
+    }
 }
 partial class Core(Memory mem, IEnumerable<IEngine> engines, Func<CancellationToken, Task<Sample>> probe, Action save, Action<Phase, string> report)
 {

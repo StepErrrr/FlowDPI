@@ -1,4 +1,10 @@
-# FlowDPI 0.4.4 Preview
+# FlowDPI 0.8.0 Preview
+
+В сборке NativeKit с FlowTests отдельно запускаются `FlowDPI.exe --test --stability` и `FlowDPI.exe --test --smart`. Для второго режима задайте FLOWDPI_TEST_ZIP как абсолютный путь к официальному архиву. Набор stability проверяет отмену, объединение уведомлений и сохранение SQLite. Эти проверки не заменяют реальный сон компьютера.
+
+До 1.0 проверьте на отдельном ПК минимум один длительный сеанс с Wi-Fi и Ethernet, реальные сон и пробуждение, перезапуск, разрыв связи, доступ к сервисам и остановку драйвера. Сравните состояние сети и список драйверов до и после. При повторном запросе UAC без явного запуска остановите тест. Для проверки установки используйте обе локализации и сохранённую 0.7.0.
+
+## Ранее · 0.4.4
 
 46 focused checks passed. Added opt-in launch persistence, disabled browser handling, partial browser reports, playback scoping and rollback tests. See REAL_NETWORK_VALIDATION.md for live results.
 

@@ -213,7 +213,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.7.0 Preview");
+                Row(s, L("Current version", "Версия"), "0.8.0 Preview");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if (update != "busy") Button(s, L("Check for updates", "Проверить обновления"), () => Update(false), true);
                 Text(s, update switch
@@ -229,7 +229,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.7.0 Preview", 23, Accent, true);
+                Text(s, "FlowDPI    0.8.0 Preview", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -321,8 +321,7 @@ partial class Shell
                 }
                 if(ok==true)trial.Renew();
                 Status(ok==true?Phase.Online:Phase.Limited,ok==true?"altMeasured":"trial");
-                if(await change.WaitAsync(TimeSpan.FromSeconds(ok==true?core.SmartDelay():60),t))
-                    await Task.Delay(1500,t);
+                await change.WaitAsync(TimeSpan.FromSeconds(ok==true?core.SmartDelay():60),t);
             }
         }
         core.Last=null;
@@ -402,7 +401,7 @@ partial class Shell
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.7.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.8.0");
             if (!download)
             {
                 asset = null; notes = "";
