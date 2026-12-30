@@ -1,1 +1,1 @@
-See DEVELOPMENT_STATE.md for current status and QA.md for verification.
+0.9.2 RC 1 · v0.9.2-rc.1 · Private release. See RELEASE.md and QA-RU.md for current status. Validation is the unchanged binary version.

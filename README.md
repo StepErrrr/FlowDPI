@@ -1,4 +1,12 @@
-# FlowDPI 0.9.2 · Validation
+# FlowDPI 0.9.2 RC 1 · Windows x64 · StepErrrr
+
+**Internal release candidate · Внутренний кандидат в релиз**
+
+The maintainer accepted this build as RC 1. The installer, portable ZIP and source archive are byte-identical to Validation. The app still displays Validation. This status does not certify completion of all tests or authorize publication.
+
+По решению автора сборка получила статус RC 1. Файлы установщика, Portable и исходников переименованы без изменения содержимого. В интерфейсе и внутри архивов сохранена надпись Validation. Открытые проверки до 1.0 перечислены в QA-RU.md. Публикация не разрешена.
+
+## Original build · Исходная сборка
 StepErrrr · Windows 10 1809+ / 11 x64
 
 ## English

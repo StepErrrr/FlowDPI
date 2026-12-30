@@ -1,3 +1,7 @@
+# 0.9.2 RC 1
+
+Internal RC designation only. Присвоен статус RC 1 без изменения приложения или ALT12.
+
 # FlowDPI 0.9.2 Validation · StepErrrr
 
 - Trial logs now identify the application assembly by version and SHA-256. Журнал фиксирует сборку до проверки среды.
