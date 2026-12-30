@@ -1,16 +1,19 @@
-# FlowDPI 0.9.2 RC 1 · Windows x64 · StepErrrr
+# FlowDPI 1.0.0 · Unpublished draft / Неопубликованный черновик
 
-**Internal release candidate · Внутренний кандидат в релиз**
+Windows x64 · StepErrrr · English and Russian
 
-The maintainer accepted this build as RC 1. The installer, portable ZIP and source archive are byte-identical to Validation. The app still displays Validation. This status does not certify completion of all tests or authorize publication.
+FlowDPI checks direct access first and offers ALT12 when needed. The external Flowseal archive is separate. Starting WinDivert requires explicit approval. The existing user confirmed YouTube and Discord without a VPN on one network. HTTP/3 failed in earlier tests. RC 1 requires manual migration.
 
-По решению автора сборка получила статус RC 1. Файлы установщика, Portable и исходников переименованы без изменения содержимого. В интерфейсе и внутри архивов сохранена надпись Validation. Открытые проверки до 1.0 перечислены в QA-RU.md. Публикация не разрешена.
+FlowDPI сначала проверяет прямой доступ. При необходимости можно включить ALT12. Архив Flowseal предоставляется отдельно. Для запуска WinDivert требуется явное подтверждение. Пользователь подтвердил YouTube и Discord без VPN на одной сети. В ранних проверках HTTP/3 не прошёл. С RC 1 потребуется ручной переход.
 
-The user confirmed YouTube, Discord, VPN-free operation, ALT12, WinDivert cleanup and network restoration. The protected rules remain unchanged. The trial log now identifies the tested assembly. HTTP/3 failed in earlier measurements. Results apply to the tested network.
+## Planned assets / Планируемые файлы
+Tag v1.0.0 is reserved in this draft only. Тег не создан. Файлы RC 1 не загружать как 1.0.0.
 
-Use the portable ZIP or per-user installer. Keep 0.9.1 for rollback. See README.md and INSTALL.md for English and Russian instructions. The external Flowseal archive is separate. Both builds lack publisher signatures. Updates are disabled. The release still needs physical power and network transitions, extended stability evidence and a publisher-signed upgrade with rollback. Public distribution terms remain undecided.
+- FlowDPI-1.0.0-x64.exe
+- FlowDPI-1.0.0-win-x64.zip
+- FlowDPI-1.0.0-source.zip
+- FlowDPI-1.0.0-win-x64.json
+- FlowDPI-1.0.0-win-x64.json.sig
+- SHA256SUMS.txt
 
-## Русский
-Пользователь подтвердил работу YouTube, Discord и ALT12 без VPN, выгрузку WinDivert и восстановление сети. Проверочный журнал содержит идентификатор сборки. На испытанной сети ранее не прошёл HTTP/3. Совместимость с другими сетями не заявлена.
-
-Доступны Portable, установщик для текущего пользователя, исходники и SHA-256. Сохраните 0.9.1 для отката. Сборки без подписи издателя. Обновления отключены. Подробный статус см. в QA-RU.md. Черновик не предназначен для публикации.
+Use the exact installer name above. Generate the manifest only from the final signed installer. Sign its exact UTF-8 bytes with the offline publisher key as specified in SECURITY.md. Do not distribute private keys or the external reference archive.

@@ -1,3 +1,8 @@
+# 1.0.0 · Unreleased / Не выпущено
+Release preparation only. Updated migration guidance, evidence and publication checklist. No runtime, driver or ALT12 changes.
+
+Обновлены инструкция перехода, статус проверок и условия публикации. Приложение, драйвер и профиль ALT12 не изменены.
+
 # 0.9.2 RC 1
 
 Internal RC designation only. Присвоен статус RC 1 без изменения приложения или ALT12.

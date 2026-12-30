@@ -1,13 +1,9 @@
-# FlowDPI 0.9.2 RC 1 · Windows x64 · StepErrrr
+# FlowDPI · StepErrrr
+Windows x64 · 1.0.0 release preparation / Подготовка выпуска 1.0.0
 
-**Internal release candidate · Внутренний кандидат в релиз**
+**English.** The supplied binaries are 0.9.2 RC 1. They display Validation. No stable build has been issued. The user confirmed YouTube, Discord, ALT12 and network restoration without a VPN on the tested network. HTTP/3 failed there. Results can vary by network. RC 1 has no trusted update key. Keep the current installation for manual rollback. See [release checklist](RELEASE-CHECKLIST.md).
 
-The maintainer accepted this build as RC 1. The installer, portable ZIP and source archive are byte-identical to Validation. The app still displays Validation. This status does not certify completion of all tests or authorize publication.
-
-По решению автора сборка получила статус RC 1. Файлы установщика, Portable и исходников переименованы без изменения содержимого. В интерфейсе и внутри архивов сохранена надпись Validation. Открытые проверки до 1.0 перечислены в QA-RU.md. Публикация не разрешена.
-
-## Original build · Исходная сборка
-StepErrrr · Windows 10 1809+ / 11 x64
+**Русский.** В комплекте 0.9.2 RC 1 с надписью Validation. Выпуск Stable отложен. Пользователь подтвердил работу YouTube, Discord и ALT12 без VPN, очистку WinDivert и восстановление сети. HTTP/3 на этом стенде не прошёл. Поддержка других сетей не гарантирована. Сохраните RC 1 и его базу для ручного отката. См. [условия выпуска](RELEASE-CHECKLIST.md).
 
 ## English
 

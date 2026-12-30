@@ -1,3 +1,11 @@
+# Upgrading from RC 1 / Переход с RC 1
+
+RC 1 cannot authenticate a release feed. Do not expect an in-app upgrade. Once a signed build is available, check its publisher and SHA-256 against a trusted release record. Exit via the tray, confirm the owned driver has stopped and back up the closed profile directory. Install separately. If startup or profile loading fails, exit the new version and reopen RC 1 with its untouched database. Never overwrite the previous database with a migrated one.
+
+RC 1 не получает обновления через приложение. После выхода подписанной версии проверьте издателя и SHA-256 по доверенным данным. Выйдите через трей, убедитесь в остановке своего драйвера и сохраните копию закрытой базы. Установите новую версию отдельно. При ошибке запуска или чтения профилей закройте её и вернитесь к RC 1 с исходной базой. Не заменяйте прежнюю базу преобразованной копией.
+
+The instructions below apply to the bundled RC 1. Ниже приведены инструкции для поставляемой RC 1.
+
 # Installation, rollback and troubleshooting / Установка, откат и устранение неполадок
 
 ## 0.9.1 → 0.9.2
