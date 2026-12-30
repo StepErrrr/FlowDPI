@@ -26,7 +26,7 @@ class Program
 #endif
             using var unique = new Mutex(true, @"Local\FlowDPI.StepErrrr", out bool owner);
             if (!owner) return 1;
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-080-Preview");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-090-Validation");
 #if FLOW_TESTS
             if (args.Length == 2 && (args[0] is "--smoke" or "--bench")) dir = Path.GetFullPath(args[1]);
 #endif
@@ -107,6 +107,7 @@ partial class Shell
             core.Id=prefs.Network();
             if(core.Id!=""&&await core.Compare(proxy.Endpoint,default)!=2)throw new Exception("Benchmark UI");
         }
+        Status(Phase.Off);
         foreach (var lang in new[] { "en", "ru" })
         {
             prefs.Language = lang; prefs.Theme = lang == "ru" ? 1 : 2; Theme();

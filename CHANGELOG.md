@@ -1,4 +1,11 @@
-# FlowDPI 0.5.1 Preview
+# FlowDPI 0.9.0 Validation
+
+- Mica with opaque and high-contrast fallback, shared templates and finite animations. Интерфейс поддерживает контрастные темы, непрозрачный фон и ограниченные по времени анимации.
+- Per-user x64 setup and portable staging. Установщик для текущего пользователя и отдельная база.
+- Signed update manifest verification with pinned keys. Обновления без закреплённого ключа отключены.
+- The protected ALT12 rule is unchanged. Архив Flowseal поставляется отдельно.
+
+## 0.5.1 Preview
 
 Stock general profile interpreter for the external Flowseal archive, physical-interface trial, independent desktop and media checks, verified legacy cleanup. Live compatibility pending.
 

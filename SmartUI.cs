@@ -170,6 +170,7 @@ partial class Shell
     async Task<bool?> SmartRoute(CancellationToken t){
         if(core.Current!=Plan.Direct||core.Stage!=Stage.Idle)throw new EngineException(Fault.Conflict);
         var ok=await core.SmartMeasure(t);
+        if(ok==false&&trial.Archive==null&&!trial.Blocked)return null;
         if(Core.SmartChoice(core.Current,ok,trial.Archive!=null&&!trial.Blocked)!=Flowseal.Trial)return ok==true;
 #if YT_ALT12
         if(KitWorker.Verify(trial.Archive!)!=41)throw new EngineException(Fault.Integrity);

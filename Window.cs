@@ -59,11 +59,23 @@ partial class Shell : Window
     string State => new[] { L("Disconnected", "Отключено"), L("Diagnosing", "Диагностика"), L("Checking access", "Проверка доступа"), L("Access verified", "Доступ проверен"), L("Recovering", "Восстановление"), L("Limited connectivity", "Доступ ограничен"), L("Error", "Ошибка"), L("Initializing", "Инициализация"), L("Stopping", "Остановка"), L("Direct access", "Прямой доступ") }[(int)phase];
     string ActionName => active!=null?L("Stop","Остановить"):prefs.LaunchTarget is {} target?
         L("Start · ","Запустить · ")+target:L("Start", "Включить");
-    static Brush B(string hex) => new SolidColorBrush((Color)ColorConverter.ConvertFromString("#" + hex));
-    Brush Ink => dark ? B("F2F6FF") : B("122747");
-    Brush Soft => dark ? B("B8C6DA") : B("455C78");
-    Brush Accent => dark ? B("94C5FF") : B("1857BA");
-    Brush Glass => dark ? B("B529394E") : B("C9FFFFFF");
+    readonly Dictionary<string,SolidColorBrush> palette=new();
+    SolidColorBrush B(string hex){
+        if(palette.TryGetValue(hex,out var brush))return brush;
+        brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));
+        brush.Freeze();return palette[hex]=brush;
+    }
+    bool mica;
+    static bool Contrast=>SystemParameters.HighContrast;
+    ControlTemplate? buttonTemplate,powerTemplate;
+    static LinearGradientBrush Blend(SolidColorBrush a,SolidColorBrush b,double angle=65){
+        var brush=new LinearGradientBrush(a.Color,b.Color,angle);brush.Freeze();return brush;
+    }
+    Brush Ink => Contrast?SystemColors.WindowTextBrush:dark ? B("F2F6FF") : B("122747");
+    Brush Soft => Contrast?SystemColors.WindowTextBrush:dark ? B("B8C6DA") : B("455C78");
+    Brush Accent => Contrast?SystemColors.HotTrackBrush:dark ? B("94C5FF") : B("1857BA");
+    Brush Glass => Contrast?SystemColors.WindowBrush:!mica?(dark?B("202937"):B("FFFFFF")):
+        dark?B("B4212D41"):B("CAFFFFFF");
     static Thickness Gap(double n) => new(n);
     static StackPanel Stack(Panel parent, bool row = false)
     {
@@ -91,12 +103,12 @@ partial class Shell : Window
         p.Children.Add(new Border
         {
             Background = Glass,
-            CornerRadius = new(19),
+            CornerRadius = new(21),
             Padding = Gap(pad),
             Margin = new(0, 6, 0, 6),
             Child = s,
-            BorderBrush = dark ? B("30FFFFFF") : B("EBFFFFFF"),
-            BorderThickness = new(1, 1.4, 1, 1)
+            BorderBrush = Contrast?SystemColors.WindowTextBrush:dark?B("354E678B"):B("BAC9DAED"),
+            BorderThickness = Gap(1)
         });
         return s;
     }
@@ -105,8 +117,8 @@ partial class Shell : Window
         var b = new Button
         {
             Content = title,
-            Foreground = selected ? Brushes.White : Ink,
-            Background = selected ? B("215EC9") : Glass,
+            Foreground = selected ? Contrast?SystemColors.HighlightTextBrush:Brushes.White : Ink,
+            Background = selected ? Contrast?SystemColors.HighlightBrush:Blend(B("2666D6"),B("1552BA")) : Glass,
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Padding = new(15, 10, 15, 10),
@@ -115,13 +127,14 @@ partial class Shell : Window
             HorizontalContentAlignment = HorizontalAlignment.Center,
             BorderThickness = Gap(0)
         };
-        b.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+        b.Template = buttonTemplate ??= (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
             <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
               <Border Name="Surface" CornerRadius="12" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                 <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
               </Border>
               <ControlTemplate.Triggers>
-                <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".48"/></Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".58"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"/><Setter TargetName="Surface" Property="BorderThickness" Value="2"/></Trigger>
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".78"/></Trigger>
                 <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".6"/></Trigger>
               </ControlTemplate.Triggers>
@@ -137,13 +150,18 @@ partial class Shell : Window
         var h = new WindowInteropHelper(this).Handle;
         int d = dark ? 1 : 0, back = 2;
         DwmSetWindowAttribute(h, 20, ref d, 4);
-        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621) && !SystemParameters.HighContrast && DwmSetWindowAttribute(h, 38, ref back, 4) == 0)
-        {
-            DwmExtendFrameIntoClientArea(h, [-1, -1, -1, -1]);
-            HwndSource.FromHwnd(h)!.CompositionTarget.BackgroundColor = Colors.Transparent;
-            Background = Brushes.Transparent;
+        mica=OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)&&!Contrast&&
+            Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","EnableTransparency",1) is not 0&&
+            DwmSetWindowAttribute(h,38,ref back,4)==0&&DwmExtendFrameIntoClientArea(h,[-1,-1,-1,-1])==0;
+        if(!mica&&OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)){
+            back=1;DwmSetWindowAttribute(h,38,ref back,4);DwmExtendFrameIntoClientArea(h,[0,0,0,0]);
         }
-        else Background = dark ? B("101928") : B("E9F1FA");
+        var bg=Contrast?SystemColors.WindowBrush:dark?B("101727"):B("EDF3FC");
+        HwndSource.FromHwnd(h)!.CompositionTarget.BackgroundColor=mica?Colors.Transparent:bg.Color;
+        Background=mica?Brushes.Transparent:bg;
+    }
+    void AppearanceChanged(object sender,UserPreferenceChangedEventArgs args){
+        if(!closing)Dispatcher.InvokeAsync(()=>{if(initialized&&!closing){Theme();Draw();}});
     }
     public Shell(Store store, Memory memory, IEnumerable<IEngine> adapters,Task<string> initialNetwork)
     {
@@ -165,7 +183,9 @@ partial class Shell : Window
             Status(Phase.Recover,"repair");
             WakeMonitor();
         });
-        Width = 882; Height = 804; MinWidth = 740; MinHeight = 590; Title = "FlowDPI";
+        UseLayoutRounding=true;SnapsToDevicePixels=true;
+        TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
+        Width = 904; Height = 816; MinWidth = 740; MinHeight = 590; Title = "FlowDPI";
         FontFamily = new("Segoe UI Variable, Segoe UI"); WindowStartupLocation = WindowStartupLocation.CenterScreen;
         tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         brandIcon=Imaging.CreateBitmapSourceFromHIcon(tray.Icon!.Handle,Int32Rect.Empty,BitmapSizeOptions.FromWidthAndHeight(40,40));
@@ -188,6 +208,7 @@ partial class Shell : Window
         NetworkChange.NetworkAddressChanged += Changed;
         NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
         SystemEvents.PowerModeChanged+=PowerChanged;
+        SystemEvents.UserPreferenceChanged+=AppearanceChanged;
         Closing += async (_, e) =>
         {
             if (closing) return;
@@ -196,6 +217,7 @@ partial class Shell : Window
             await Task.Yield();
             if (closing) return;
             closing = true; NetworkChange.NetworkAddressChanged -= Changed; NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged; SystemEvents.PowerModeChanged-=PowerChanged;
+            SystemEvents.UserPreferenceChanged-=AppearanceChanged;
             var icon=tray.Icon;
             tray.ContextMenuStrip?.Dispose();tray.Dispose();icon?.Dispose();Close();
         };
@@ -292,7 +314,7 @@ partial class Shell : Window
                     if(first){core.ResetBudget();BindSmartNetwork();}
                     var result=await SmartRoute(t);
                     measuredViaProxy=false;
-                    if(result==null&&core.Stage==Stage.Idle){Status(Phase.Limited,"approveAlt");break;}
+                    if(result==null&&core.Stage==Stage.Idle){Status(Phase.Limited,trial.Archive==null?"needArchive":"approveAlt");break;}
                     ok=result==true;
                 }
                 else if(prefs.UseProxy)ok=await CheckRoute(t);
@@ -352,6 +374,7 @@ partial class Shell : Window
         "networkChanged"=>L("Network changed · check again","Сеть изменилась · повторите проверку"),
         "altRetry"=>L("Rechecking ALT12 before rollback","Повторная проверка ALT12 перед откатом"),
         "altRollback"=>L("ALT12 stopped · direct recheck failed","ALT12 остановлен · прямая проверка не пройдена"),
+        "needArchive"=>L("Select the original Flowseal 2.0.0 ZIP","Выберите исходный ZIP Flowseal 2.0.0"),
         "approveAlt"=>L("ALT12 available · manual approval required","Доступен ALT12 · требуется подтверждение"),
         "altMeasured"=>L("ALT12 · web checks passed · playback and voice unverified","ALT12 · веб-проверки пройдены · видео и голос не проверены"),
         "trial"=>L("Flowseal · compatibility unverified","Flowseal · совместимость не проверена"),
@@ -374,7 +397,7 @@ partial class Shell : Window
         "" when phase == Phase.Direct => L("Monitoring · Engine off", "Мониторинг · Движок выключен"),
         "" when phase == Phase.Online => L("FlowDPI via SOCKS5 · ","FlowDPI через SOCKS5 · ")+proxy.Endpoint,
         _ when Enum.TryParse<Fault>(note, out var fault) => Explain(fault),
-        "" when phase == Phase.Off => L("Your network. Your flow.", "Ваша сеть. Ваш ритм."),
+        "" when phase == Phase.Off => prefs.Smart?L("Direct access is checked first","Сначала проверим прямой доступ"):ActionName,
         _ => note
     };
     void Menu()
@@ -386,7 +409,7 @@ partial class Shell : Window
             for (int i = 0; i < labels.Length; i++) current.Items[i].Text = labels[i];
             return;
         }
-        var menu = new F.ContextMenuStrip();
+        var menu = new F.ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=false};
         menu.Items.Add(State).Enabled = false;
         menu.Items.Add(L("Open", "Открыть"), null, (_, _) => Open());
         menu.Items.Add(ActionName, null, (_, _) => Toggle());
@@ -401,14 +424,19 @@ partial class Shell : Window
         animated?.BeginAnimation(OpacityProperty, null); animated = null;
         if(tray.Visible)Menu();
         if (!IsVisible && IsLoaded || WindowState == WindowState.Minimized) { Content = null; return; }
-        var root = new Grid { Background = dark ? B("96101A2B") : B("99E2EFFF") };
+        var root = new Grid { Background = Contrast?SystemColors.WindowBrush:!mica?Background:
+            dark?Blend(B("97192743"),B("A6131A2C")):Blend(B("BDE7F2FF"),B("A6F4F2FF")) };
         Content = root;
         root.ColumnDefinitions.Add(new() { Width = new(196) });
         root.ColumnDefinitions.Add(new());
-        var nav = Stack(root); nav.Margin = new(17, 26, 4, 0);
+        var nav = Stack(root); nav.Margin = new(17, 24, 0, 0);
         var brand = Stack(nav, true); brand.Margin = new(7, 0, 0, 35);
         brand.Children.Add(new Image { Source = brandIcon, Width = 34, Margin = new(0, 0, 10, 0) });
         Text(brand, "FlowDPI", 22, Ink, true);
+        if(ActualHeight>684){
+            var build=Text(root,"0.9.0  ·  VALIDATION",11,Soft,true);
+            build.VerticalAlignment=VerticalAlignment.Bottom;build.Margin=new(29,0,0,24);
+        }
         string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D"];
         foreach(int i in new[]{0,7,1,2,3,4,5,6})
         {
@@ -416,6 +444,7 @@ partial class Shell : Window
             var label = i == 0 ? L("Home", "Главная") : Pages[i];
             var b = Button(nav, label, () => { page = ix; Draw(); }, i == page);
             b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            if(i!=page&&!Contrast)b.Background=Brushes.Transparent;
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             var icon = Text(line, icons[i], 16, b.Foreground); icon.FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"); icon.Width = 28;
             Text(line, label, 14, b.Foreground, true); b.Content = line;
@@ -454,19 +483,28 @@ partial class Shell : Window
         var modeName=trialRunning&&(!prefs.Smart||kitSession)?L("Flowseal trial","Тест Flowseal"):prefs.Smart?L("Smart","Авто"):prefs.UseProxy?L("Manual SOCKS5","Ручной SOCKS5"):L("Diagnostics","Диагностика");
         var engine=trial.Healthy()?"Flowseal":proxy.Healthy()?"ByeDPI":L("Off","Выключен");
         Row(p,modeName+" · "+L("Engine","Движок")+" · "+engine,L("Network  ", "Сеть  ") + NetworkName,Accent);
+        if(prefs.Smart&&active==null&&note=="needArchive")
+            Button(p,L("Choose ZIP","Выбрать ZIP"),PickArchive,true);
         if(prefs.Smart&&active==null&&note=="approveAlt"&&trial.Archive!=null)
             Button(p,L("Start ALT12 until stopped (UAC)","Запустить ALT12 до остановки (UAC)"),()=>RunTrial(true),true);
-        var hero = Card(p, 14);
-        var stage = new Grid { Height = prefs.UseProxy?146:190 }; hero.Children.Add(stage);
-        var hue = phase == Phase.Online && core.Verified==Phase.Online ? "149670" : "2664DD";
-        foreach (int n in prefs.UseProxy?new[]{146,126,108}:new[] { 198, 170, 144 })
+        var hero = Card(p, 17);
+        if(!Contrast&&mica)((Border)hero.Parent).Background=dark?Blend(B("D5293D5A"),B("C41C2539")):Blend(B("F7FFFFFF"),B("C7E0EFFF"));
+        var stage = new Grid { Height = prefs.UseProxy?130:156 }; hero.Children.Add(stage);
+        var hue = phase switch{
+            Phase.Direct or Phase.Online=>"008473", Phase.Recover or Phase.Limited=>"A45A14",
+            Phase.Error=>"BA374C",_=>"2968DB"
+        };
+        foreach (int n in prefs.UseProxy?new[]{130,114,100}:new[] { 156, 136, 116 })
         {
-            stage.Children.Add(new Border { Width = n, Height = n, CornerRadius = new(n / 2), Background = B("11" + hue), BorderBrush = B("38" + hue), BorderThickness = Gap(1) });
+            stage.Children.Add(new Border { Width = n, Height = n, CornerRadius = new(n / 2), Background = Contrast?Brushes.Transparent:B("0F" + hue), BorderBrush = Contrast?SystemColors.WindowTextBrush:B("36" + hue), BorderThickness = Gap(1) });
         }
         var power = Button(stage, "\uE7E8", () => Toggle());
-        power.Width = power.Height = prefs.UseProxy?96:130; power.Margin = Gap(0); power.FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"); power.FontSize = 49;
-        power.Foreground = Brushes.White; power.Background = new LinearGradientBrush(((SolidColorBrush)B(hue)).Color, ((SolidColorBrush)B(phase == Phase.Online ? "086950" : "15489F")).Color, 80);
-        power.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+        power.Width=power.Height=prefs.UseProxy?88:100; power.Margin=Gap(0);
+        power.FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets");power.FontSize=40;
+        power.Foreground=Contrast?SystemColors.HighlightTextBrush:Brushes.White;
+        power.Background=Contrast?SystemColors.HighlightBrush:Blend(B(hue),B(hue switch{
+            "008473"=>"005D56","A45A14"=>"79400F","BA374C"=>"85253B",_=>"1745B0"}),78);
+        power.Template = powerTemplate ??= (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
           <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
             <Border Name="ring" CornerRadius="65" BorderThickness="2" BorderBrush="#9FFFFFFF" Background="{TemplateBinding Background}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -478,12 +516,12 @@ partial class Shell : Window
           </ControlTemplate>
           """);
         power.ToolTip = ActionName; AutomationProperties.SetName(power, ActionName);
-        if (!prefs.Still && SystemParameters.ClientAreaAnimation && IsVisible)
+        if (!Contrast&&!prefs.Still&&SystemParameters.ClientAreaAnimation&&IsVisible&&phase is Phase.Analyze or Phase.Recover or Phase.Test or Phase.Initializing)
         {
-            var pulse = new DoubleAnimation(.25, 1, TimeSpan.FromSeconds(.95)) { AutoReverse = true, RepeatBehavior = phase is Phase.Analyze or Phase.Recover or Phase.Test ? RepeatBehavior.Forever : new RepeatBehavior(1) };
+            var pulse=new DoubleAnimation(.25,1,TimeSpan.FromMilliseconds(850)){AutoReverse=true,RepeatBehavior=new RepeatBehavior(2),FillBehavior=FillBehavior.Stop};
             animated = stage.Children[0]; animated.BeginAnimation(OpacityProperty, pulse);
         }
-        Text(hero, State, 26, Ink, true, true); Text(hero, Note, 14, Soft, false, true);
+        Text(hero, State, 25, Ink, true, true); Text(hero, Note, 14, Soft, false, true);
         var action = Text(hero, ActionName, 15, Accent, true, true); action.Margin = new(0, 10, 0, 0);
         action.Cursor = System.Windows.Input.Cursors.Hand; action.MouseLeftButtonUp += (_, _) => Toggle();
         var info = Card(p,14);
@@ -508,7 +546,9 @@ partial class Shell : Window
         Row(info, L("YouTube · Web + metadata","YouTube · Сайт и метаданные"), Answer(a?.Youtube), a?.Youtube == true ? Accent : Soft);
         }
         Row(info, L("HTTPS response", "Отклик HTTPS"), a?.Ms is int ms ? ms + L(" ms", " мс") : "—");
-        ValidationStatus(info);
+        if(!prefs.UseProxy)
+            Text(info,TunnelLabel(LinkCheck.State())+L(" · External route unverified"," · Внешний маршрут не проверен"),13,Soft);
+        else ValidationStatus(info);
         if(prefs.UseProxy)RoutePanel(p);
         else if(!prefs.Smart&&!trialRunning)Text(p,L("Direct checks · Voice and playback unverified","Прямые проверки · Голос и видео не проверены"),13,Soft,false,true);
     }

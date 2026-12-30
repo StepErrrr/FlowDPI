@@ -1,5 +1,5 @@
-# FlowDPI 0.8.0 Preview
-- dev/0.8.0-performance from 691c560. Separate StepErrrr/FlowDPI-080-Preview. Stable archives external to this tree.
-- Window.cs, SmartEngine.cs, Core.cs, Setup.iss. Startup overlap, bounded network settling, cached SQLite writes. Build with build.ps1 -Integration -SmartArchive as in README.md.
-- QA Release build clean. 24 targeted checks passed. Final regression log bin/qa-smart/results.txt, status in external QA report.
-- Pending physical sleep, interface handover, live WinDivert and long soak. Installer definition requires independent build and validation.
+# FlowDPI 0.9.0 Validation
+- Branch release/0.9.0-rc from c2d6293. Validation only. StepErrrr/FlowDPI-090-Validation database. External Flowseal ZIP. No changes to protected rules.
+- Window.cs, UpdateManifest.cs, Setup.iss, INSTALL.md. Build via README.md.
+- QA build clean. 26 targeted checks. Final results in external Russian QA report.
+- RC blocked by live service, WinDivert, physical resume/roaming and publisher trust checks. No publication.

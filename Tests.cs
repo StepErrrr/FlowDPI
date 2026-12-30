@@ -336,6 +336,25 @@ class Tests
             }finally{File.Delete(stabilityDb);}
             return 0;
         }
+        if(args.Contains("--updates")){
+            using var rsa=RSA.Create(3072);
+            var testPin=Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo());
+            var v=new Version(1,0,0);
+            var bytes=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="stable",platform="win-x64",version="1.0.0",installer="FlowDPI-1.0.0-x64.exe",sha256=new string('a',64)});
+            var sig=rsa.SignData(bytes,HashAlgorithmName.SHA256,RSASignaturePadding.Pss);
+            var package=UpdateManifest.Verify(bytes,sig,testPin,v);
+            if(!package.Asset.AbsolutePath.EndsWith("/v1.0.0/FlowDPI-1.0.0-x64.exe"))return 30;
+            Console.WriteLine("PASS signed manifest fixture");
+            void Reject(Version ver){
+                try{UpdateManifest.Verify(bytes,sig,testPin,ver);throw new Exception("accepted invalid manifest");}
+                catch(InvalidDataException){}
+            }
+            Reject(UpdateManifest.Current);Reject(new Version(1,0,1));
+            sig[0]^=1;Reject(v);sig[0]^=1;
+            bytes[0]^=1;Reject(v);
+            Console.WriteLine("PASS replay, substitution, invalid signature and modified data rejected");
+            return 0;
+        }
         if(args.Contains("--smart")){SmartTests();return 0;}
         if(args.Contains("--yt-profile")){
             var archive=Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!;

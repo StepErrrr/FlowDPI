@@ -1,7 +1,7 @@
-FlowDPI 0.5.1 Preview · StepErrrr
+FlowDPI 0.9.0 Validation · StepErrrr
 
 Optional external package, provided separately by the user
-Flowseal zapret-discord-youtube 2.0.0 © 2024–2026 Flowseal (MIT), general.bat configuration, lists and Lua. https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0
+Flowseal zapret-discord-youtube 2.0.0 © 2024–2026 Flowseal (MIT), general.bat with the official YouTube rule from general (ALT12).bat, lists and Lua. https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0
 Zapret2 v1.0.7 © 2016–2026 bol-van (MIT), winws2 and Lua. https://github.com/bol-van/zapret2/tree/v1.0.7
 WinDivert (LGPLv3 or GPLv2) and Cygwin (LGPL with linking exception) remain external. Keep original notices and meet corresponding source obligations before redistribution.
 
@@ -35,6 +35,6 @@ https://github.com/basil00/WinDivert/releases/tag/v2.2.2
 Cygwin · upstream licensing and linking exception
 https://cygwin.com/licensing.html
 
-The archived 0.1.0 setup used Inno Setup 7.1.1 by Jordan Russell and Martijn Laan. See licenses/InnoSetup.txt.
+The per-user installer uses Inno Setup 7.1.1 by Jordan Russell and Martijn Laan. See licenses/InnoSetup.txt.
 
-No winws, WinDivert, Cygwin or Inno binaries are included in this preview. Review the exact binary licenses and source obligations before future bundling.
+No winws, WinDivert or Cygwin binaries are included. The Inno Setup compiler is not redistributed. The Windows installer contains the Inno Setup runtime.

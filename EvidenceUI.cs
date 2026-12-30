@@ -17,7 +17,7 @@ partial class Shell
     void ValidationStatus(Panel info){
         var rows=prefs.Readings.Where(x=>x.Network==core.Id).ToArray();
         var shown=core.Last;
-        var direct=shown!=null&&!measuredViaProxy?Answer(shown.Good):"—";
+        var direct=shown!=null&&!measuredViaProxy&&core.Current==Plan.Direct?Answer(shown.Good):"—";
         var routed=core.VerifiedBrowser!=null&&core.Alive?Answer(true):shown!=null&&measuredViaProxy&&core.Current!=Plan.Direct&&proxy.Healthy()?Answer(core.Verified==Phase.Online):"—";
         Row(info,L("Current · Direct / SOCKS5","Сейчас · Напрямую / SOCKS5"),direct+"   /   "+routed);
         var last=rows.LastOrDefault(x=>x.Source==Origin.Benchmark);
@@ -31,7 +31,7 @@ partial class Shell
         }
         var good=rows.LastOrDefault(x=>x.Ok&&(x.Source!=Origin.Benchmark||x.Round>0));
         if(good!=null)Row(info,L("Last successful test","Последний успешный тест"),good.Destination+" · "+good.At.ToLocalTime().ToString("dd.MM HH:mm:ss"));
-        if(core.Current!=Plan.Direct&&browserTest==null){
+        if(core.Current.Adapter==ByeDpi.Id&&browserTest==null){
             var choice=core.Selected switch{
                 Choice.Known=>L("Previously verified","Ранее проверен"),
                 Choice.Evidence=>L("Repeated gains","Повторное улучшение"),

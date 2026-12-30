@@ -30,7 +30,7 @@ if ($LASTEXITCODE) {throw 'Test failure'}
 if(Test-Path $payload){throw 'Use a clean bin/portable directory'}
 dotnet publish FlowDPI.csproj -c Release --self-contained @props -p:FlowTests=false -p:DebugType=None -o $payload
 if ($LASTEXITCODE) {throw 'Publish failed'}
-Copy-Item BENCHMARK_METHODOLOGY.md,APPLICATION_COMPATIBILITY.md,TEST_EVIDENCE_FORMAT.md,REAL_NETWORK_VALIDATION.md,SMART_ROUTING.md,ADAPTIVE_ENGINE.md,NETWORK_DNA.md,BYEDPI_INTEGRATION.md,ROUTING_RESEARCH.md,DEVELOPMENT_STATE.md,CHANGELOG.md,ENGINE_COMPARISON.md,ENGINE_ROADMAP.md,ARCHITECTURE.md,dependencies.json,README.md,THIRD_PARTY_NOTICES.md,SECURITY.md,LICENSE,QA.md -Destination $payload
+Copy-Item BENCHMARK_METHODOLOGY.md,APPLICATION_COMPATIBILITY.md,TEST_EVIDENCE_FORMAT.md,REAL_NETWORK_VALIDATION.md,SMART_ROUTING.md,ADAPTIVE_ENGINE.md,NETWORK_DNA.md,BYEDPI_INTEGRATION.md,ROUTING_RESEARCH.md,DEVELOPMENT_STATE.md,CHANGELOG.md,ENGINE_COMPARISON.md,ENGINE_ROADMAP.md,ARCHITECTURE.md,dependencies.json,README.md,INSTALL.md,THIRD_PARTY_NOTICES.md,SECURITY.md,LICENSE,QA.md -Destination $payload
 Copy-Item licenses -Destination $payload -Recurse
 function Write-PortableArchive($payload,$variant,[bool]$DiagnosticOnly){
 & "$PSScriptRoot/Check-Payload.ps1" -Payload $payload -DiagnosticOnly:$DiagnosticOnly -NativeKit:$smart
@@ -40,12 +40,10 @@ $files | Sort-Object FullName -CaseSensitive -Culture en-US | ForEach-Object {
     "$((Get-FileHash -LiteralPath $_.FullName).Hash)  $relative"
 } | Set-Content "$payload\MANIFEST.sha256" -Encoding utf8
 New-Item $dist -ItemType Directory -Force | Out-Null
-$name=if($DiagnosticOnly){'FlowDPI-0.8.0-preview-diagnostics-win-x64.zip'}else{'FlowDPI-0.8.0-preview-win-x64.zip'}
+$name=if($DiagnosticOnly){'FlowDPI-0.9.0-validation-diagnostics-win-x64.zip'}else{'FlowDPI-0.9.0-validation-win-x64.zip'}
 if($smart){
     Copy-Item START.cmd,START-HERE-RU.txt -Destination $stage
-    $pinned=Join-Path $stage 'zapret-discord-youtube-2.0.0.zip'
-    Copy-Item -LiteralPath $archive -Destination $pinned
-    if((Get-FileHash $pinned).Hash -ne 'D684DD566FF286A4C4FC5615E06455058859F01E98142E2853468A9509AC3D70'){throw 'Staged archive mismatch'}
+    # Keep the optional third-party archive external to all distribution artifacts.
     $zip=[IO.Compression.ZipFile]::Open("$dist\$name",[IO.Compression.ZipArchiveMode]::Create)
     try{
         foreach($file in Get-ChildItem $stage -File -Recurse -Force | Sort-Object FullName -CaseSensitive -Culture en-US){

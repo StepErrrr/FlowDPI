@@ -21,6 +21,7 @@ partial class Shell
                 Text(s, State + "   " + Note, 14, Soft);
                 if(a!=null)Text(s,trialRunning?"Flowseal · "+Flowseal.ProfileId:measuredViaProxy?"SOCKS5 · "+proxy.Endpoint:L("Direct measurements","Прямые измерения"),14,Accent,true);
                 AdapterStatus(s);
+                ValidationStatus(s);
                 if(lastBrowserCheck is {} check&&check.Network==core.Id){
                     Text(s,check.Browser+" · "+check.Profile+L(" · Last browser test"," · Последняя проверка браузера"),15,Accent,true);
                     Row(s,"Discord API / WebSocket",Answer(BrowserAnswer(1))+" / "+Answer(BrowserAnswer(2)));
@@ -213,9 +214,11 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.8.0 Preview");
+                Row(s, L("Current version", "Версия"), "0.9.0 Validation");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
-                if (update != "busy") Button(s, L("Check for updates", "Проверить обновления"), () => Update(false), true);
+                if(string.IsNullOrEmpty(UpdateManifest.Pin))
+                    Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
+                else if (update != "busy") Button(s, L("Check for updates", "Проверить обновления"), () => Update(false), true);
                 Text(s, update switch
                 {
                     "busy" => L("Please wait…", "Подождите…"),
@@ -229,7 +232,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.8.0 Preview", 23, Accent, true);
+                Text(s, "FlowDPI    0.9.0 Validation", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -296,7 +299,11 @@ partial class Shell
     {
         var picker=new Microsoft.Win32.OpenFileDialog{Filter="Flowseal 2.0.0|*.zip",CheckFileExists=true};
         if(picker.ShowDialog(this)!=true || active!=null)return;
-        try{trial.Configure(picker.FileName);Draw();}
+        try{
+            trial.Configure(picker.FileName);
+            if(note=="needArchive")Status(Phase.Off);
+            else Draw();
+        }
         catch{System.Windows.MessageBox.Show(L("Trial files failed verification.","Файлы теста не прошли проверку."));}
     }
     async void RunTrial(bool smart)
@@ -397,28 +404,27 @@ partial class Shell
     }
     async void Update(bool download)
     {
+        if(string.IsNullOrEmpty(UpdateManifest.Pin))return;
         update = "busy"; Draw();
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.8.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.0");
             if (!download)
             {
                 asset = null; notes = "";
                 using var j = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/StepErrrr/FlowDPI/releases/latest"));
                 var root = j.RootElement;
                 var v = Version.Parse(root.GetProperty("tag_name").GetString()!.TrimStart('v'));
-                update = v > new Version(0, 2, 0) ? "new" : "current";
+                update = v > UpdateManifest.Current ? "new" : "current";
                 if (update == "new")
                 {
-                    notes = v + "\n" + root.GetProperty("body").GetString();
-                    foreach (var item in root.GetProperty("assets").EnumerateArray())
-                    {
-                        string url = item.GetProperty("browser_download_url").GetString()!;
-                        if (!url.StartsWith("https://github.com/StepErrrr/FlowDPI/releases/download/", StringComparison.Ordinal) || !url.EndsWith("-x64.exe", StringComparison.Ordinal)) continue;
-                        digest = item.GetProperty("digest").GetString();
-                        if (Audit.ValidRelease(url, digest)) { asset = new(url); break; }
-                    }
+                    string url=$"https://github.com/StepErrrr/FlowDPI/releases/download/v{v}/FlowDPI-{v}-win-x64.json";
+                    using var metadata=new HttpClient{Timeout=TimeSpan.FromSeconds(15),MaxResponseContentBufferSize=16384};
+                    var manifest=await metadata.GetByteArrayAsync(url);
+                    var signature=await metadata.GetByteArrayAsync(url+".sig");
+                    (asset,digest)=UpdateManifest.Verify(manifest,signature,UpdateManifest.Pin,v);
+                    notes=v.ToString();
                 }
             }
             else
@@ -427,8 +433,10 @@ partial class Shell
                 if (dialog.ShowDialog() != true) { update = "new"; return; }
                 var bytes = await http.GetByteArrayAsync(asset);
                 if ("sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes)) != digest) throw new InvalidDataException();
-                await using var output = new FileStream(dialog.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                await output.WriteAsync(bytes);
+                var temporary=dialog.FileName+"."+Guid.NewGuid().ToString("N")+".part";
+                await using(var output=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                    await output.WriteAsync(bytes);
+                File.Move(temporary,dialog.FileName,false);
                 update = "saved";
             }
         }

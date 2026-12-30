@@ -32,7 +32,7 @@ class Probes
     static readonly HttpClient client = new(new SocketsHttpHandler { UseProxy=false, AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.Zero }) { MaxResponseContentBufferSize = 65536, Timeout = TimeSpan.FromSeconds(7) };
 #endif
 #if !FLOW_TESTS
-    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.8.0");
+    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.0");
 #endif
     static async Task<int?> Check(string url, CancellationToken token,HttpClient http,Action timeout)
     {
@@ -153,7 +153,7 @@ class Probes
         handler.SslOptions.RemoteCertificateValidationCallback=Lab.Validate;
 #endif
         using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(7),MaxResponseContentBufferSize=65536};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.8.0");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.0");
         return await Collect(http,proxy,t);
     }
     static async Task<Sample> Collect(HttpClient http,IWebProxy? proxy,CancellationToken token)

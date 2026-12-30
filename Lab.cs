@@ -71,7 +71,7 @@ static class Lab
         if(new Uri(Base).Host!="127.0.0.1")throw new InvalidOperationException();
         Client=new HttpClient(new SocketsHttpHandler{UseProxy=false,UseCookies=false,AllowAutoRedirect=false,PooledConnectionLifetime=TimeSpan.Zero,
             SslOptions=new(){RemoteCertificateValidationCallback=Validate}}){Timeout=TimeSpan.FromSeconds(4),MaxResponseContentBufferSize=65536};
-        Client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI-Lab/0.8.0");
+        Client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI-Lab/0.9.0");
     }
     public static async Task Stop(){
         Client.Dispose();

@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ApplicationIcon>Flow.ico</ApplicationIcon>
-    <Version>0.8.0-preview</Version>
+    <Version>0.9.0-validation</Version>
     <DefineConstants Condition="'$(FlowTests)'=='true'">$(DefineConstants);FLOW_TESTS</DefineConstants>
     <DefineConstants Condition="'$(NativeKit)'=='true'">$(DefineConstants);NATIVE_KIT</DefineConstants>
     <DefineConstants Condition="'$(NativeKit)'=='true' And '$(YouTubeAlt2)'=='true'">$(DefineConstants);YT_ALT2</DefineConstants>
@@ -15,6 +15,9 @@
     <Authors>StepErrrr</Authors>
     <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <ItemGroup Condition="'$(UpdatePublicKey)'!=''">
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
+  </ItemGroup>
   <ItemGroup Condition="'$(FlowTests)'!='true'"><Compile Remove="Tests.cs;Lab.cs"/></ItemGroup>
   <ItemGroup Condition="'$(FlowTests)'=='true'"><FrameworkReference Include="Microsoft.AspNetCore.App"/></ItemGroup>
   <ItemGroup><None Update="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>

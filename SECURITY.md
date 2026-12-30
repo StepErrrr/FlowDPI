@@ -1,5 +1,11 @@
 # FlowDPI · Security review / Проверка безопасности
 
+## 0.9.0 Validation · authenticated updates / проверка обновлений
+
+This build is unsigned. The updater is disabled unless the maintainer embeds a trusted RSA public key as the build property UpdatePublicKey (Base64 SPKI, at least 3072 bits). Never acquire the trust anchor from the package or release feed. Maintain the private key offline. Stable manifests use UTF-8 JSON signed over the exact bytes with RSA-PSS / SHA-256. The detached .sig contains binary signature bytes. Version and platform, filename, origin and SHA-256 must match. Only a higher stable version may be saved by explicit request. No downloaded program is started automatically.
+
+Пример имени для будущего стабильного выпуска — FlowDPI-1.0.0-win-x64.json и .json.sig в теге v1.0.0. Обязательные поля схемы 1 — schema, channel (stable), version, platform (win-x64), installer (FlowDPI-1.0.0-x64.exe), sha256 (строчные шестнадцатеричные символы). Ключ задаётся при сборке, отдельно от канала доставки. Проверочный манифест с каналом validation не принимается для установки. Пока нет доверенного ключа, обновления отключены. База 0.9.0 изолирована от предыдущих версий.
+
 ## 0.8.0 Preview · обновление и откат
 
 Автоматической установки обновлений нет. Перед обновлением сопоставьте SHA-256 с доверенным источником и проверьте подпись издателя для подписанных выпусков. Контрольная сумма из того же каталога выявляет повреждение файла, но сама по себе не подтверждает издателя. Не запускайте файлы, заблокированные защитой. Preview предназначен для локальной проверки.
