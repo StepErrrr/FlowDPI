@@ -1,9 +1,9 @@
-# FlowDPI 0.9.0 · Validation
+# FlowDPI 0.9.1 · Validation
 StepErrrr · Windows 10 1809+ / 11 x64
 
 ## English
 
-This is an internal validation build. Keep 0.8.0 available. A public release has not been approved.
+This is an internal validation build. Keep 0.9.0 available. A public release has not been approved.
 
 1. Extract the portable edition to a new local directory and run START.cmd, or use the per-user installer. Windows includes SQLite. The package carries its own .NET runtime.
 2. Select **Smart → Start**. Direct HTTPS and service checks run first. The dashboard shows web availability, the current network and recovery state. HTTPS time does not measure voice latency.
@@ -14,7 +14,7 @@ Profiles and recent observations stay in a private local SQLite file. The app co
 
 ## Русский
 
-Это внутренняя проверочная сборка. Сохраните 0.8.0 для отката. Публичный выпуск не согласован.
+Это внутренняя проверочная сборка. Сохраните 0.9.0 для отката. Публичный выпуск не согласован.
 
 1. Распакуйте Portable в новую папку на локальном диске и откройте START.cmd либо воспользуйтесь установщиком для текущего пользователя. Среда .NET входит в комплект.
 2. Нажмите **Авто → Включить**. Сначала приложение проверит прямой доступ. На главной странице появятся текущая сеть, доступность сервисов и состояние восстановления. Отклик HTTPS измеряет время веб-запроса.

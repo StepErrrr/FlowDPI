@@ -26,7 +26,7 @@ class Program
 #endif
             using var unique = new Mutex(true, @"Local\FlowDPI.StepErrrr", out bool owner);
             if (!owner) return 1;
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-090-Validation");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-091-Validation");
 #if FLOW_TESTS
             if (args.Length == 2 && (args[0] is "--smoke" or "--bench")) dir = Path.GetFullPath(args[1]);
 #endif
@@ -80,11 +80,20 @@ partial class Shell
             Console.WriteLine($"{name} elapsed={elapsed:F1}ms cpu={used:F2}ms normalized={100*used/elapsed/Environment.ProcessorCount:F3}% working={proc.WorkingSet64/1048576d:F1}MiB private={proc.PrivateMemorySize64/1048576d:F1}MiB");
             cpu=proc.TotalProcessorTime;clock.Restart();
         }
-        await Task.Delay(20000);Report("idle");
+        bool soak=Environment.GetEnvironmentVariable("FLOWDPI_QA_SOAK")=="1";
+        if(soak){prefs.Smart=false;prefs.UseProxy=true;}
+        await Task.Delay(soak?2000:20000);Report("idle");
         Toggle();
         for(int i=0;i<400&&phase is Phase.Initializing or Phase.Analyze;i++)await Task.Delay(100);
-        Report("activation "+phase);
-        if(phase==Phase.Direct){
+        Report("activation "+phase+" "+note);
+        if(soak){
+            for(int i=1;i<=30;i++){
+                await Task.Delay(30000);
+                proc.Refresh();
+                Report($"sample={i} phase={phase} handles={proc.HandleCount} threads={proc.Threads.Count}");
+                if(active==null||phase!=Phase.Online||core.Last?.Good!=true||!proxy.Healthy())throw new Exception("monitor lost");
+            }
+        }else if(phase==Phase.Direct){
             await Task.Delay(10000);Report("monitoring direct");
         }
         if(active!=null)Toggle();

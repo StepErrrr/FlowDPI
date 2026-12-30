@@ -336,6 +336,18 @@ class Tests
             }finally{File.Delete(stabilityDb);}
             return 0;
         }
+        if(args is ["--test","--profile-copy",var sourceDb,var copyDb]){
+            var before=SHA256.HashData(File.ReadAllBytes(sourceDb));
+            File.Copy(sourceDb,copyDb,false);
+            var store=new Store(copyDb);
+            var profile=store.Load();
+            var original=JsonSerializer.Serialize(profile);
+            store.Save(profile);
+            if(original!=JsonSerializer.Serialize(new Store(copyDb).Load())||
+               !before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(sourceDb))))return 31;
+            Console.WriteLine("PASS 090 SQLite copy, reload and original digest");
+            return 0;
+        }
         if(args.Contains("--updates")){
             using var rsa=RSA.Create(3072);
             var testPin=Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo());
@@ -353,6 +365,24 @@ class Tests
             sig[0]^=1;Reject(v);sig[0]^=1;
             bytes[0]^=1;Reject(v);
             Console.WriteLine("PASS replay, substitution, invalid signature and modified data rejected");
+            bytes[0]^=1;
+            var ambiguous=System.Text.Encoding.UTF8.GetBytes("{\"channel\":\"test\","+System.Text.Encoding.UTF8.GetString(bytes)[1..]);
+            try{
+                UpdateManifest.Verify(ambiguous,rsa.SignData(ambiguous,HashAlgorithmName.SHA256,RSASignaturePadding.Pss),testPin,v);
+                throw new Exception("duplicate field accepted");
+            }catch(JsonException){}
+            Console.WriteLine("PASS signed duplicate field rejected");
+            string target=Path.GetTempFileName();
+            try{
+                File.WriteAllText(target,"prior");
+                var goodDigest="sha256:"+Convert.ToHexStringLower(SHA256.HashData(bytes));
+                try{await UpdateManifest.SaveVerified(target,bytes,goodDigest);return 32;}
+                catch(IOException){}
+                try{await UpdateManifest.SaveVerified(target,bytes,"bad");return 33;}
+                catch(InvalidDataException){}
+                if(File.ReadAllText(target)!="prior"||Directory.EnumerateFiles(Path.GetDirectoryName(target)!,Path.GetFileName(target)+".*.part").Any())return 34;
+                Console.WriteLine("PASS failed download commit preserves old file and removes partial");
+            }finally{File.Delete(target);}
             return 0;
         }
         if(args.Contains("--smart")){SmartTests();return 0;}
