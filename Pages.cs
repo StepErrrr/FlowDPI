@@ -214,7 +214,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.9.1 Validation");
+                Row(s, L("Current version", "Версия"), "0.9.2 Validation");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if(string.IsNullOrEmpty(UpdateManifest.Pin))
                     Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
@@ -232,7 +232,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.9.1 Validation", 23, Accent, true);
+                Text(s, "FlowDPI    0.9.2 Validation", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -409,7 +409,7 @@ partial class Shell
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.1");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.9.2");
             if (!download)
             {
                 asset = null; notes = "";

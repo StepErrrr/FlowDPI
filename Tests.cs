@@ -345,7 +345,7 @@ class Tests
             store.Save(profile);
             if(original!=JsonSerializer.Serialize(new Store(copyDb).Load())||
                !before.SequenceEqual(SHA256.HashData(File.ReadAllBytes(sourceDb))))return 31;
-            Console.WriteLine("PASS 090 SQLite copy, reload and original digest");
+            Console.WriteLine("PASS previous SQLite copy, reload and original digest");
             return 0;
         }
         if(args.Contains("--updates")){

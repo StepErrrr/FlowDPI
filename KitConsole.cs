@@ -236,8 +236,8 @@ static class KitConsole
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)){AutoFlush=true});
             Console.SetIn(new StreamReader(Console.OpenStandardInput()));
         }
-        if(!offline)Console.Title="FlowDPI 0.9.1";
-        Console.WriteLine("FlowDPI 0.9.1 • "+KitWorker.Label+" • без PowerShell");
+        if(!offline)Console.Title="FlowDPI 0.9.2";
+        Console.WriteLine("FlowDPI 0.9.2 • "+KitWorker.Label+" • без PowerShell");
         try{
             if(KitSystem.Admin||new DriveInfo(Path.GetPathRoot(AppDir)!).DriveType!=DriveType.Fixed)
                 throw new IOException("Скопируйте папку на локальный диск и запустите без прав администратора.");
@@ -245,6 +245,7 @@ static class KitConsole
             if(folder.Attributes.HasFlag(FileAttributes.ReparsePoint))throw new IOException();
             log=Path.Combine(folder.FullName,DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..6]+".jsonl");
             Console.WriteLine("Журнал: Evidence\\"+Path.GetFileName(log));
+            Record("identity",new{version=typeof(KitWorker).Assembly.GetName().Version?.ToString(),assemblySha256=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(typeof(KitWorker).Assembly.Location)))});
             int files=Manifest();
             Check(files>0,"Файлы программы: "+files);
             Check(KitWorker.Verify(Archive)==41,"Официальный архив Flowseal 2.0.0");

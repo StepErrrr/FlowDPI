@@ -1,3 +1,12 @@
+# FlowDPI 0.9.2 Validation · StepErrrr
+
+- Trial logs now identify the application assembly by version and SHA-256. Журнал фиксирует сборку до проверки среды.
+- Separate per-user install and database. Правила ALT12 сохранены.
+
+## 0.9.1 Validation
+
+- Reject duplicate manifest fields and clean up failed downloads. Отдельная проверка переноса профилей.
+
 # FlowDPI 0.9.0 Validation
 
 - Mica with opaque and high-contrast fallback, shared templates and finite animations. Интерфейс поддерживает контрастные темы, непрозрачный фон и ограниченные по времени анимации.

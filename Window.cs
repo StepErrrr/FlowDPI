@@ -434,7 +434,7 @@ partial class Shell : Window
         brand.Children.Add(new Image { Source = brandIcon, Width = 34, Margin = new(0, 0, 10, 0) });
         Text(brand, "FlowDPI", 22, Ink, true);
         if(ActualHeight>684){
-            var build=Text(root,"0.9.1  ·  VALIDATION",11,Soft,true);
+            var build=Text(root,"0.9.2  ·  VALIDATION",11,Soft,true);
             build.VerticalAlignment=VerticalAlignment.Bottom;build.Margin=new(29,0,0,24);
         }
         string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D"];
