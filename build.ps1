@@ -27,7 +27,7 @@ $files | ForEach-Object {
     "$((Get-FileHash -LiteralPath $_.FullName).Hash)  $relative"
 } | Set-Content "$payload\MANIFEST.sha256" -Encoding utf8
 New-Item $dist -ItemType Directory -Force | Out-Null
-$name=if($DiagnosticOnly){'FlowDPI-0.6.1-preview-diagnostics-win-x64.zip'}else{'FlowDPI-0.6.1-preview-win-x64.zip'}
+$name=if($DiagnosticOnly){'FlowDPI-0.7.0-preview-diagnostics-win-x64.zip'}else{'FlowDPI-0.7.0-preview-win-x64.zip'}
 [IO.Compression.ZipFile]::CreateFromDirectory($payload,"$dist\$name")
 "$((Get-FileHash "$dist\$name").Hash)  $name" | Set-Content "$dist\$variant-SHA256SUMS.txt" -Encoding ascii
 }

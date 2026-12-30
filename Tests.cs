@@ -277,6 +277,21 @@ class Tests
         Expect(bye.Detect()==Fault.None&&bye.Capabilities.ExplicitOnly,"verified manual ByeDPI only");
         var memory=new Memory();
         var core=new Core(memory,new IEngine[]{bye,new Flowseal()},_=>throw new Exception("unexpected probe"),()=>{},(_,_)=>{});
+        var localId=memory.Network();
+        Expect(localId.Length==16&&localId==memory.Network()&&localId.All(Uri.IsHexDigit),"local route fingerprint stable and opaque");
+        Expect(localId!=new Memory().Network(),"per-install salt");
+        // Isolated input rows exercise statistics only. No learning or database writes.
+        core.Id=localId;
+        Observation Row(Plan plan,int? ms,int affected,bool ok=true)=>new(localId,Mode.Direct,plan.Mask,ok,ms,false,DateTime.UtcNow,plan.Adapter,plan.Profile,Affected:affected);
+        memory.Log.AddRange([Row(direct,80,0),Row(direct,120,0),Row(direct,100,0),Row(alt,200,0),
+            Row(alt,250,1),Row(alt,null,2,false),Row(alt,1,0) with{Trial=true},Row(alt,2,0) with{Id="other"}]);
+        var stats=core.HistoryFor(localId,alt);
+        Expect(stats==new Core.Trend(3,1,1,225)&&stats.Interval(210)==60,"persistent vs transient and median, scoped by network and path");
+        Expect(core.HistoryFor(localId,direct).Interval(110)==120&&core.HistoryFor(localId,direct).Interval(700)==45,"adaptive cadence and latency rise");
+        Expect(core.Remembered()==alt,"failed check cannot replace verified configuration");
+        core.Id="new";
+        Expect(core.Remembered()==null,"no cross-network selection");
+        memory.Log.Clear();
         Expect(core.Current==direct&&!core.BeginAltRecovery()&&!core.Alive,"idle cannot recover or elevate");
         Expect(!core.Reports.Any(x=>x.Info.Id=="flowseal"&&!x.Info.ExplicitOnly),"Flowseal requires manual consent");
 #if YT_ALT12
@@ -697,11 +712,16 @@ class Tests
                 Assert(local.Good&&local.Ws==true,"local HTTPS and WebSocket");
                 Assert(await Lab.Tls(default)==new Transport(true,true),"local TCP TLS certificate pin");
                 Lab.FailGateway=true;
+                var isolated=new Memory();
+                var watched=new Core(isolated,engine,Probes.Run,()=>throw new Exception("fixture persisted"),(_,_)=>{}){Id="0000000000000001"};
+                watched.GuardNetwork(()=>true);
+                Assert(await watched.SmartMeasure(default)==false&&watched.Last?.Mask==1,"repeated local gateway 503 isolated to Discord");
                 var retry=new Core(new Memory(),engine,Probes.Run,()=>{},(_,_)=>{});
                 bool reached=await retry.Cycle(false,default);
                 Assert(!reached && retry.Last is { Gateway:false, Good:false, Internet:true } && retry.Verified==Phase.Limited,"HTTP 503 identified");
                 var watch=Stopwatch.StartNew();
                 Lab.FailGateway=false;
+                Assert(await watched.SmartMeasure(default,RepairCause.Rollback)==true&&isolated.Log.Count==0,"rollback double check without test learning");
                 Assert(await retry.Cycle(true,default)&&retry.Verified==Phase.Direct,"local direct recovery after 503");
                 Console.WriteLine("local recovery ms="+watch.Elapsed.TotalMilliseconds);
                 Console.WriteLine("local H3="+((await Transport.Quic(default))?.ToString()??"unavailable"));

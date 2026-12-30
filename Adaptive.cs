@@ -187,10 +187,10 @@ partial class Core
     }
 
     void Append(Plan plan,bool ok,int? ms,bool repair,bool trial=false,int? elapsed=null,
-        Outcome outcome=Outcome.Unpaired,int? baseline=null,bool timedOut=false,int? cpu=null,int? memory=null,RepairCause reason=RepairCause.None){
+        Outcome outcome=Outcome.Unpaired,int? baseline=null,bool timedOut=false,int? cpu=null,int? memory=null,RepairCause reason=RepairCause.None,int? affected=null){
         CheckNetwork();
         if(Id=="")return;
-        mem.Log.Add(new(Id,Mode.Direct,plan.Mask,ok,ms,repair,DateTime.UtcNow,plan.Adapter,plan.Profile,trial,elapsed,outcome,baseline,timedOut,cpu,memory,reason,trial));
+        mem.Log.Add(new(Id,Mode.Direct,plan.Mask,ok,ms,repair,DateTime.UtcNow,plan.Adapter,plan.Profile,trial,elapsed,outcome,baseline,timedOut,cpu,memory,reason,trial,Affected:affected));
         if(mem.Log.Count>400)mem.Log.RemoveAt(0);
         save();
     }

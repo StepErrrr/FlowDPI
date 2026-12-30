@@ -32,7 +32,7 @@ class Probes
     static readonly HttpClient client = new(new SocketsHttpHandler { UseProxy=false, AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.Zero }) { MaxResponseContentBufferSize = 65536, Timeout = TimeSpan.FromSeconds(7) };
 #endif
 #if !FLOW_TESTS
-    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.1");
+    static Probes() => client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.7.0");
 #endif
     static async Task<int?> Check(string url, CancellationToken token,HttpClient http,Action timeout)
     {
@@ -153,7 +153,7 @@ class Probes
         handler.SslOptions.RemoteCertificateValidationCallback=Lab.Validate;
 #endif
         using var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(7),MaxResponseContentBufferSize=65536};
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.1");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.7.0");
         return await Collect(http,proxy,t);
     }
     static async Task<Sample> Collect(HttpClient http,IWebProxy? proxy,CancellationToken token)
@@ -214,7 +214,7 @@ static class LinkCheck
     }
 }
 record Observation(string Id, Mode Strategy, int Mask, bool Ok, int? Ms, bool Recovery, DateTime At, string? Adapter = null, string? Profile = null,bool Trial=false,int? DurationMs=null,
-    Outcome Result=Outcome.Unpaired,int? BaselineMs=null,bool TimedOut=false,int? CpuMs=null,int? WorkingKiB=null,RepairCause Reason=RepairCause.None,bool Paired=false,Guid? Session=null,BenchSet Scope=BenchSet.All,Fault StartFault=Fault.None)
+    Outcome Result=Outcome.Unpaired,int? BaselineMs=null,bool TimedOut=false,int? CpuMs=null,int? WorkingKiB=null,RepairCause Reason=RepairCause.None,bool Paired=false,Guid? Session=null,BenchSet Scope=BenchSet.All,Fault StartFault=Fault.None,int? Affected=null)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public Plan Key => Adapter != null && Profile != null ? new(Adapter, Profile, Mask) :
@@ -240,10 +240,22 @@ class Memory
     public int ProxyPort{get;set;}=1080;
     public bool Tray { get; set; }
     public bool Still { get; set; }
+    // Local Windows route lookups only. No sockets or external probes.
+    [DllImport("iphlpapi.dll")]
+    static extern uint GetBestInterfaceEx(byte[] destination,out uint index);
+    static string Route(string address){
+        var target=new IPEndPoint(IPAddress.Parse(address),0).Serialize();
+        return GetBestInterfaceEx(target.Buffer.ToArray(),out var index)==0?index.ToString():"-";
+    }
+
     public string Network()
     {
         var links = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .SelectMany(n => n.GetIPProperties().GatewayAddresses.Select(g => n.Id + "|" + g.Address)).Order();
+            .SelectMany(n=>{
+                var ip=n.GetIPProperties();
+                var dns=string.Join(",",ip.DnsAddresses.Select(a=>a.ToString()));
+                return ip.GatewayAddresses.Select(g=>n.Id+"|"+g.Address+"|"+dns);
+            }).Order();
         string key = string.Join(",", links);
         // Include Windows network names only inside the salted digest so two WLANs using the same router IP can differ.
         if (OperatingSystem.IsWindows())
@@ -259,6 +271,7 @@ class Memory
             catch (Exception e) when (e is COMException or ArgumentException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or UnauthorizedAccessException) { }
         }
         if (key == "") return "";
+        if(OperatingSystem.IsWindows())key+="|"+Route("1.1.1.1")+"|"+Route("208.67.222.222")+"|"+Route("2606:4700:4700::1111");
         return Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(Salt), Encoding.UTF8.GetBytes(key+"|"+LinkCheck.State())))[..16];
     }
     public Evidence History(string id, Plan key)
@@ -297,7 +310,7 @@ class Store(string file)
         var s = Exec("SELECT CASE WHEN length(data)<=524288 THEN data ELSE 'invalid' END FROM state WHERE id=1");
         if (s == null || s == "1") return new(){Smart=true};
         var m = JsonSerializer.Deserialize<Memory>(Convert.FromBase64String(s)) ?? throw new InvalidDataException();
-        if (m.PowerBrowser is {} app&&!Enum.IsDefined(app)||!Enum.IsDefined(m.Scope)||m.Readings==null||m.Readings.Count>210||m.Readings.Any(x=>x==null||!x.Valid())||!Applications.Valid(m.Clients)||!new ProxyEndpoint(m.ProxyHost,m.ProxyPort).Valid || m.Language is not ("ru" or "en" or "auto") || m.Theme is < 0 or > 2 || m.Log == null || m.Log.Count > 400 || m.Log.Any(x => x == null || (x.Adapter == null) != (x.Profile == null) || (x.Adapter != null && (!Plan.ValidKey(x.Adapter) || !Plan.ValidKey(x.Profile) || (x.Adapter == "direct" ? x.Key != Plan.Direct : x.Mask == 0))) || !Enum.IsDefined(x.Strategy) || x.Id?.Length != 16 || x.Id.Any(c => !Uri.IsHexDigit(c)) || x.Mask is < 0 or > 3 || !Enum.IsDefined(x.Scope)||!Enum.IsDefined(x.StartFault)||!Enum.IsDefined(x.Reason)||!Enum.IsDefined(x.Result)||x.BaselineMs is <0 or >120000||x.CpuMs is <0 or >10000000||x.WorkingKiB is <0 or >100000000||x.DurationMs is <0 or >180000 || x.Ms is < 0 or > 120000) || Convert.FromHexString(m.Salt).Length != 32) throw new InvalidDataException();
+        if (m.PowerBrowser is {} app&&!Enum.IsDefined(app)||!Enum.IsDefined(m.Scope)||m.Readings==null||m.Readings.Count>210||m.Readings.Any(x=>x==null||!x.Valid())||!Applications.Valid(m.Clients)||!new ProxyEndpoint(m.ProxyHost,m.ProxyPort).Valid || m.Language is not ("ru" or "en" or "auto") || m.Theme is < 0 or > 2 || m.Log == null || m.Log.Count > 400 || m.Log.Any(x => x == null || (x.Adapter == null) != (x.Profile == null) || (x.Adapter != null && (!Plan.ValidKey(x.Adapter) || !Plan.ValidKey(x.Profile) || (x.Adapter == "direct" ? x.Key != Plan.Direct : x.Mask == 0))) || !Enum.IsDefined(x.Strategy) || x.Id?.Length != 16 || x.Id.Any(c => !Uri.IsHexDigit(c)) || x.Mask is < 0 or > 3 || x.Affected is <0 or >3 || !Enum.IsDefined(x.Scope)||!Enum.IsDefined(x.StartFault)||!Enum.IsDefined(x.Reason)||!Enum.IsDefined(x.Result)||x.BaselineMs is <0 or >120000||x.CpuMs is <0 or >10000000||x.WorkingKiB is <0 or >100000000||x.DurationMs is <0 or >180000 || x.Ms is < 0 or > 120000) || Convert.FromHexString(m.Salt).Length != 32) throw new InvalidDataException();
         return m;
     }
     public void Save(Memory m) => Exec("REPLACE INTO state VALUES(1,'" + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(m)) + "')");

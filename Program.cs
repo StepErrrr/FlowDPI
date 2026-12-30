@@ -27,7 +27,7 @@ class Program
             using var unique = new Mutex(true, @"Local\FlowDPI.StepErrrr", out bool owner);
             if (!owner) return 1;
             var app = new Application();
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-060-Preview");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-070-Preview");
 #if FLOW_TESTS
             if (args.Length == 2 && (args[0] is "--smoke" or "--bench")) dir = Path.GetFullPath(args[1]);
 #endif
@@ -120,6 +120,8 @@ partial class Shell
         if (!tray.Visible || menu.Items.Count != 5) throw new Exception();
         Hide(); menu.Items[1].PerformClick();
         if (!IsVisible) throw new Exception();
+        // Exercise tray cancellation on the local diagnostic harness, even on a VPN host.
+        Choose(false);
         tray.ContextMenuStrip!.Items[2].PerformClick();
         if (active == null) throw new Exception("Tray start failed");
         tray.ContextMenuStrip!.Items[2].PerformClick();

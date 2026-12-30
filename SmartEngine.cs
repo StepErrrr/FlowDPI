@@ -8,7 +8,34 @@ partial class Core
         if(stableNetwork!=null&&(Id.Length==0||!stableNetwork()))throw new EngineException(Fault.Conflict);
     }
 
-    internal Plan? Remembered()=>Id==""?null:mem.Log.LastOrDefault(x=>x.Id==Id&&x.Ok&&!x.Trial&&
+    // Affected bits on a successful check indicate a transient failure.
+    internal readonly record struct Trend(int Count,int Failures,int Transient,int? MedianMs){
+        internal int Interval(int? ms){
+            if(Count<3)return 60;
+            if(MedianMs is int typical&&ms>Math.Max(500,typical*2))return 45;
+            return (Failures+Transient)*4>=Count?60:120;
+        }
+    }
+    internal Trend HistoryFor(string network,Plan plan){
+        var rows=mem.Log.Where(x=>x.Id==network&&x.Affected!=null&&!x.Trial&&x.Key==plan).TakeLast(24).ToArray();
+        var times=rows.Where(x=>x.Ok&&x.Ms.HasValue).Select(x=>x.Ms!.Value).Order().ToArray();
+        var n=times.Length;
+        return new(rows.Length,rows.Count(x=>!x.Ok),rows.Count(x=>x.Ok&&x.Affected>0),
+            n==0?null:(times[(n-1)/2]+times[n/2])/2);
+    }
+    internal int SmartDelay()=>HistoryFor(Id,Current).Interval(Last?.Ms);
+
+    void Learn(Plan plan,bool ok,int affected,RepairCause cause){
+#if !FLOW_TESTS
+        if(Last==null||stableNetwork==null||Id==""||Suppress(Last))return;
+        var last=mem.Log.LastOrDefault(x=>x.Id==Id&&x.Key==plan&&x.Affected!=null&&!x.Trial);
+        if(cause==RepairCause.None&&last!=null&&last.Ok==ok&&last.Affected==affected&&
+            (!ok||Remembered()==plan)&&DateTime.UtcNow-last.At<TimeSpan.FromMinutes(2))return;
+        Append(plan,ok,Last.Ms,cause!=RepairCause.None,timedOut:Last.TimedOut,reason:cause,affected:affected);
+#endif
+    }
+
+    internal Plan? Remembered()=>Id==""?null:mem.Log.LastOrDefault(x=>x.Id==Id&&x.Ok&&!x.Trial&&x.Affected!=null&&
         (x.Key==Plan.Direct||x.Key==Flowseal.Trial))?.Key;
 
     internal static Plan? SmartChoice(Plan current,bool? verified,bool available){
@@ -28,25 +55,26 @@ partial class Core
 
     // Two consecutive failures of the same service are required before recovery.
     // Unknown connectivity and intermittent results leave the current engine alone.
-    internal async Task<bool?> SmartMeasure(CancellationToken t){
+    internal async Task<bool?> SmartMeasure(CancellationToken t,RepairCause cause=RepairCause.None){
         if(Interlocked.Exchange(ref busy,1)!=0)throw new InvalidOperationException("busy");
         try{
             var plan=Current;
             if(plan!=Plan.Direct&&plan!=Flowseal.Trial)throw new EngineException(Fault.Conflict);
             Sample? previous=null;
+            int affected=0;
             for(int i=0;i<3;i++){
                 var sample=await Read(t);
                 if(Suppress(sample))return null;
+                affected|=sample.Mask;
                 if(plan!=Plan.Direct&&!session.Healthy)throw new EngineException(Fault.Exited);
-                if(sample.Good&&(previous?.Good==true||Alive&&Repairs==0||plan==Plan.Direct)){
+                if(sample.Good&&(previous?.Good==true||cause==RepairCause.None&&(Alive||plan==Plan.Direct))){
                     if(plan!=Plan.Direct&&!Alive&&!session.Confirm())throw new EngineException(Fault.Exited);
                     if(plan!=Plan.Direct){Snapshot=plan;snapshotNetwork=Id;}
-                    var latest=mem.Log.LastOrDefault(x=>x.Id==Id&&!x.Trial&&x.Key==plan);
-                    if(Remembered()!=plan||latest?.Ok!=true||DateTime.UtcNow-latest.At>TimeSpan.FromMinutes(30))Record(plan,true,Repairs>0);
+                    Learn(plan,true,affected,cause);
                     return true;
                 }
                 if(previous!=null&&(previous.Mask&sample.Mask)!=0){
-                    Record(plan,false,Repairs>0);
+                    Learn(plan,false,previous.Mask&sample.Mask,cause);
                     return false;
                 }
                 previous=sample;

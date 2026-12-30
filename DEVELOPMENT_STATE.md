@@ -1,4 +1,5 @@
-# FlowDPI 0.6.1 Preview
-- dev/0.6.1-priority from 0f4e876. NativeKit=true, YouTubeAlt12=true. Local 0.6 preview history retained.
-- SmartEngine.cs, Pages.cs, Window.cs. Direct first. Pinned ALT12 requires manual approval. ByeDPI manual only. Healthy Smart sessions renew the 300 s watchdog. Diagnostic trials stay bounded.
-- 13 targeted checks passed including real SQLite, profile pin and selection policy. No privileged launch, live service or driver result for 0.6.1. Stable 0.5.2 is external to this worktree.
+# FlowDPI 0.7.0 Preview
+- dev/0.7.0-adaptive from 25991a5. NativeKit=true and YouTubeAlt12=true. Separate StepErrrr/FlowDPI-070-Preview database.
+- Core.cs, SmartEngine.cs, Window.cs, Pages.cs. Per-network route and DNS fingerprint, path history, adaptive check cadence, service recovery evidence.
+- Release QA clean. 19 focused checks, 200 regression including 52 integration, 4 UI checks. ../../work/qa070/results.txt and ui.txt.
+- Pending independent network, ALT12/WinDivert, real playback, Discord voice, roaming and long-term performance. Stable 0.5.2 and 0.6.1 remain separate.

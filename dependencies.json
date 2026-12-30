@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "product": "FlowDPI 0.6.1 Preview",
+  "product": "FlowDPI 0.7.0 Preview",
   "platform": "win-x64",
   "distribution": "portable with optional explicit proxy or diagnostics only",
   "zapret": {

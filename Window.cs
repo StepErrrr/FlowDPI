@@ -171,6 +171,7 @@ partial class Shell : Window
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized && prefs.Tray) Hide(); Draw(); };
         IsVisibleChanged += (_, _) => { if (IsInitialized && IsLoaded) Draw(); };
         NetworkChange.NetworkAddressChanged += Changed;
+        NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
         Closing += async (_, e) =>
         {
             if (closing) return;
@@ -178,10 +179,28 @@ partial class Shell : Window
             while (active != null) await Task.Delay(60);
             await Task.Yield();
             if (closing) return;
-            closing = true; NetworkChange.NetworkAddressChanged -= Changed; tray.Dispose(); Close();
+            closing = true; NetworkChange.NetworkAddressChanged -= Changed; NetworkChange.NetworkAvailabilityChanged -= AvailabilityChanged; tray.Dispose(); Close();
         };
     }
-    void Changed(object? sender, EventArgs e) { if (change.CurrentCount == 0) try { change.Release(); } catch (SemaphoreFullException) { } }
+    void AvailabilityChanged(object? sender,NetworkAvailabilityEventArgs e)=>Changed(sender,e);
+    int networkEvent;
+    void Changed(object? sender, EventArgs e){
+        if(change.CurrentCount==0)try{change.Release();}catch(SemaphoreFullException){}
+        int generation=Interlocked.Increment(ref networkEvent);
+        Dispatcher.InvokeAsync(async ()=>{
+            if(active!=null||closing)return;
+            await Task.Delay(1500);
+            if(generation==Volatile.Read(ref networkEvent)&&active==null&&!closing)RefreshNetwork();
+        });
+    }
+    void RefreshNetwork(){
+        string id;
+        try{id=prefs.Network();}catch(NetworkInformationException){id="";}
+        if(id==core.Id)return;
+        core.Id=id;core.Last=null;core.ResetBudget();
+        discord=youtube=null;quic=null;cdn=null;media=null;
+        Status(Phase.Off,"networkChanged");
+    }
     void Open() { Show(); WindowState = WindowState.Normal; Activate(); Draw(); }
     void Save()
     {
@@ -238,6 +257,7 @@ partial class Shell : Window
                 Status(core.Last.Good ? Phase.Off : Phase.Limited, core.Last.Good ? "done" : Reason()); return;
             }
             int failures = 0;
+            change.Wait(0);
             bool first = true;
             while (true)
             {
@@ -274,7 +294,7 @@ partial class Shell : Window
                     failures=Math.Min(failures+1,3);
                     if (failures>=3&&!(prefs.Smart&&core.Alive)||prefs.UseProxy&&core.Stage==Stage.Idle) break;
                 }
-                if (await change.WaitAsync(TimeSpan.FromSeconds(ok ? 90 : 60 * failures), t))
+                if (await change.WaitAsync(TimeSpan.FromSeconds(ok ? (prefs.Smart?core.SmartDelay():90) : 60 * failures), t))
                 {
                     if(!engineLost)await Task.Delay(1800, t);
                     if (!ok&&!engineLost) await Task.Delay(10000, t);
@@ -295,6 +315,7 @@ partial class Shell : Window
             browserTest=null;
             active = null;
             if (note == "running") note = "possible";
+            if(prefs.Smart&&core.Stage==Stage.Idle&&!closing)RefreshNetwork();
             Draw();
         }
     }
@@ -306,6 +327,7 @@ partial class Shell : Window
     };
     string Note => note switch
     {
+        "networkChanged"=>L("Network changed · check again","Сеть изменилась · повторите проверку"),
         "altRetry"=>L("Rechecking ALT12 before rollback","Повторная проверка ALT12 перед откатом"),
         "altRollback"=>L("ALT12 stopped · direct recheck failed","ALT12 остановлен · прямая проверка не пройдена"),
         "approveAlt"=>L("ALT12 available · manual approval required","Доступен ALT12 · требуется подтверждение"),
@@ -447,8 +469,14 @@ partial class Shell : Window
             Row(info,L("Profile","Профиль")+" · "+profile,
                 (core.RolledBack?L("Rollback · ","Откат · "):"")+L("Recovery · ","Восстановление · ")+core.Repairs+" / 1");
         }
-        if(prefs.Smart&&active==null&&core.Remembered() is {} last)
-            Row(info,L("Last verified on this network","Проверено в этой сети"),last==Plan.Direct?L("Direct","Напрямую"):last.Profile);
+        if(prefs.Smart){
+            var last=core.Remembered();
+            Row(info,L("Last verified","Последняя успешная"),last==null?"—":last==Plan.Direct?L("Direct","Напрямую"):last.Profile);
+            var trend=core.HistoryFor(core.Id,active==null?last??Plan.Direct:core.Current);
+            string state=core.Id==""?L("Paused","Пауза"):trend.Count==0?L("Awaiting checks","Ожидание проверок"):
+                L("Successful ","Успешно ")+(trend.Count-trend.Failures)+"/"+trend.Count;
+            Row(info,L("Local learning","Локальное обучение"),state);
+        }
         if(core.VerifiedBrowser is {} verified&&core.Alive){
             Row(info,verified+" · Discord API + WebSocket",Answer(true),Accent);
             Row(info,L("YouTube · metadata + thumbnail","YouTube · метаданные и миниатюра"),Answer(true),Accent);

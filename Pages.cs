@@ -70,9 +70,17 @@ partial class Shell
 
                 {
                     var group=prefs.Log.Where(x=>x.Id==network).Reverse().ToArray();
-                    var best = group.FirstOrDefault(x => x.Ok&&!x.Trial&&x.Key.Adapter==ByeDpi.Id)??group.FirstOrDefault(x=>x.Ok&&!x.Trial);
+                    var best = group.FirstOrDefault(x=>x.Ok&&!x.Trial&&x.Affected!=null)??group.FirstOrDefault(x=>x.Ok&&!x.Trial);
                     s=Card(p);
                     Row(s, "#" + network[..6] + "  ·  " + (best == null ? "—" : ConfigName(best)), L("Success ", "Успех ") + group.Count(x => x.Ok) + "/" + group.Count());
+                    foreach(var routePlan in new[]{Plan.Direct,Flowseal.Trial}){
+                        var trend=core.HistoryFor(network,routePlan);
+                        if(trend.Count==0)continue;
+                        var pathName=routePlan==Plan.Direct?L("Direct","Напрямую"):routePlan.Profile;
+                        Row(s,pathName+" · HTTPS",trend.MedianMs is int median?L("Median ","Медиана ")+median+L(" ms"," мс"):"—");
+                        Text(s,L("Checks ","Проверок ")+trend.Count+L(" · failures "," · сбоев ")+trend.Failures+
+                            L(" · transient "," · кратковременных ")+trend.Transient,13,Soft);
+                    }
                     if (best != null)
                     {
                         var evidence = prefs.History(best.Id, best.Key);
@@ -113,8 +121,10 @@ partial class Shell
                 if (prefs.Log.Count == 0&&prefs.Readings.Count==0) Text(s, L("No observations yet", "История пока пуста"));
                 foreach (var x in prefs.Log.AsEnumerable().Reverse())
                 {
-                    if(x.Reason!=RepairCause.None)Text(s,RepairLabel(x.Reason),14,Accent,true);
-                    var service = x.Mask switch { 1 => "Discord", 2 => "YouTube", _ => "Discord + YouTube" };
+                    if(x.Affected!=null&&x.Reason==RepairCause.Rollback)Text(s,L("Rollback · direct recheck","Откат · проверка прямого доступа"),14,Accent,true);
+                    else if(x.Reason!=RepairCause.None)Text(s,RepairLabel(x.Reason),14,Accent,true);
+                    var service = (x.Affected??x.Mask) switch { 1 => "Discord", 2 => "YouTube", _ => "Discord + YouTube" };
+                    if(x.Ok&&x.Affected>0)service+=L(" · transient"," · кратковременный сбой");
                     Text(s, x.At.ToLocalTime().ToString("dd.MM.yyyy  HH:mm") + "    #" + x.Id[..6] + "    " + service, 13, Soft);
                     Row(s, ConfigName(x)+(x.Trial?L(" · Trial"," · Тест"):"")+(x.DurationMs is int duration?" · "+duration+L(" ms"," мс"):"") + (x.Recovery ? "   ↻" : ""), (x.Ok ? L("OK", "Успех") : L("Failed", "Сбой")) + "    " + (x.Ms?.ToString() ?? "—") + L(" ms", " мс"));
                 }
@@ -203,7 +213,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.6.1 Preview");
+                Row(s, L("Current version", "Версия"), "0.7.0 Preview");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if (update != "busy") Button(s, L("Check for updates", "Проверить обновления"), () => Update(false), true);
                 Text(s, update switch
@@ -219,7 +229,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.6.1 Preview", 23, Accent, true);
+                Text(s, "FlowDPI    0.7.0 Preview", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -306,12 +316,13 @@ partial class Shell
                 if(Core.SmartChoice(core.Current,ok,true)==Plan.Direct){
                     if(!core.BeginAltRecovery()){rollback=true;return;}
                     await Task.Delay(TimeSpan.FromSeconds(5),t);
-                    ok=await core.SmartMeasure(t);
+                    ok=await core.SmartMeasure(t,RepairCause.ServiceFailure);
                     if(ok!=true){rollback=true;return;}
                 }
                 if(ok==true)trial.Renew();
                 Status(ok==true?Phase.Online:Phase.Limited,ok==true?"altMeasured":"trial");
-                await Task.Delay(TimeSpan.FromSeconds(60),t);
+                if(await change.WaitAsync(TimeSpan.FromSeconds(ok==true?core.SmartDelay():60),t))
+                    await Task.Delay(1500,t);
             }
         }
         core.Last=null;
@@ -336,7 +347,7 @@ partial class Shell
                 core.MarkRollback();
                 core.Last=null;
                 Status(Phase.Recover);
-                restored=await core.SmartMeasure(c.Token)==true;
+                restored=await core.SmartMeasure(c.Token,RepairCause.Rollback)==true;
             }
         }catch(OperationCanceledException){}
         catch(EngineException ex){error=ex.Kind;}
@@ -351,6 +362,7 @@ partial class Shell
             else if(error==Fault.None&&rollback)Status(restored?Phase.Off:Phase.Limited,restored?"done":"altRollback");
             else if(error==Fault.None)Status(Phase.Off,"trialDone");
             else Status(Phase.Error,error.ToString());
+            if(smart&&core.Stage==Stage.Idle&&!closing)RefreshNetwork();
         }
     }
     void AdapterStatus(Panel panel)
@@ -390,7 +402,7 @@ partial class Shell
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.1");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.7.0");
             if (!download)
             {
                 asset = null; notes = "";
