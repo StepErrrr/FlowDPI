@@ -142,14 +142,14 @@ class Tests
         check(engine.Endpoint.Available()&&core.Current==Plan.Direct,"explicit stop releases alternate address");
         var smart=new Core(new Memory(),engine,Probes.Run,()=>{},(_,_)=>{}){Id="AABBCCDDEEFF0011"};
         try{
-            check(await smart.SmartStart(t)&&smart.Alive&&smart.Remembered(false)==smart.Current,"Smart validates ByeDPI with local HTTPS and WS");
+            check(await smart.Explicit(ByeDpi.Id,t)&&smart.Alive&&smart.Remembered()==null,"manual ByeDPI excluded from Smart memory");
             var saved=smart.Current;
             Lab.FailGateway=true;
-            check(await smart.SmartMeasure(t)==false&&smart.Current==saved&&smart.Alive,"Smart detects repeated 503 without tearing down proxy");
+            check(!await smart.Monitor(t)&&smart.Current==saved&&smart.Alive,"manual monitor preserves active proxy");
             Lab.FailGateway=false;
-            check(await smart.SmartMeasure(t)==true&&smart.Current==saved,"Smart detects service recovery");
+            check(await smart.Monitor(t)&&smart.Current==saved,"manual monitor detects service recovery");
         }finally{Lab.FailGateway=false;await smart.Stop();}
-        check(engine.Endpoint.Available()&&!engine.Healthy(),"Smart releases local endpoint");
+        check(engine.Endpoint.Available()&&!engine.Healthy(),"manual mode releases local endpoint");
     }
     class Fake : IEngine
     {
@@ -248,66 +248,42 @@ class Tests
         var legacy=JsonSerializer.Deserialize<Observation>("{\"Id\":\"1234567890123456\",\"Strategy\":1,\"Mask\":1,\"Ok\":true}")!;
         check(legacy.Key.Adapter=="legacy"&&legacy.Key!=first,"legacy observations remain isolated");
     }
-    static async Task SmartTests(){
+    static void SmartTests(){
         static void Expect(bool ok,string name){
             if(!ok)throw new Exception(name);
             Console.WriteLine("PASS "+name);
         }
-        var good=new Sample(true,true,true,true,true,true,22,Ws:true,TubeDns:true,CdnDns:true);
-        var bad=good with{Tube=false};
-        var reads=new Queue<Sample>();
+        var alt=Flowseal.Trial;
+        var direct=Plan.Direct;
+        var pathDb=Path.Combine(Path.GetTempPath(),"FlowDPI-"+Guid.NewGuid().ToString("N")+".db");
+        try{
+            var db=new Store(pathDb);
+            var prefs=db.Load();
+            Expect(prefs.Smart&&!prefs.UseProxy&&prefs.LaunchTarget==null,"new database defaults to Smart without proxy");
+            prefs.UseProxy=true;prefs.Smart=false;db.Save(prefs);
+            Expect(db.Load() is {Smart:false,UseProxy:true},"manual mode persists separately");
+        }finally{File.Delete(pathDb);}
+        Expect(Core.SmartChoice(direct,true,true)==direct,"direct takes priority");
+        Expect(Core.SmartChoice(direct,null,true)==direct,"unknown state never starts an engine");
+        Expect(Core.SmartChoice(direct,false,false)==null,"no unverified fallback");
+        Expect(Core.SmartChoice(direct,false,true)==alt,"ALT12 only candidate");
+        Expect(Core.SmartChoice(alt,true,true)==alt&&Core.SmartChoice(alt,null,true)==alt,"retain healthy or inconclusive ALT12");
+        Expect(Core.SmartChoice(alt,false,true)==direct,"rollback target direct");
+        var bye=new ByeDpi();
+        foreach(var name in bye.Capabilities.Profiles){
+            try{Core.SmartChoice(new(ByeDpi.Id,name,3),false,true);throw new Exception("unexpected automatic proxy");}
+            catch(EngineException e) when(e.Kind==Fault.Conflict){}
+        }
+        Expect(bye.Detect()==Fault.None&&bye.Capabilities.ExplicitOnly,"verified manual ByeDPI only");
         var memory=new Memory();
-        var engine=new Fake{Capabilities=new ByeDpi().Capabilities};
-        var unit=new Core(memory,engine,_=>Task.FromResult(reads.Dequeue()),()=>{},(_,_)=>{}){Id="0011223344556677"};
-        unit.GuardNetwork(()=>true);
-        reads.Enqueue(good);
-        Expect(await unit.SmartMeasure(default)==true&&engine.Initialized==0,"direct stays direct");
-        reads.Enqueue(bad);reads.Enqueue(bad);
-        Expect(await unit.SmartMeasure(default)==false,"repeat same service failure");
-        reads.Enqueue(bad);reads.Enqueue(bad);reads.Enqueue(good);reads.Enqueue(good);
-        Expect(await unit.SmartStart(default)&&engine.Initialized==2&&engine.Cleaned==1,"failed candidate cleaned before verified alternative");
-        var known=unit.Current;
-        Expect(unit.Remembered(true)==known&&unit.Alive,"remember actual double check");
-        reads.Enqueue(bad);reads.Enqueue(good);
-        Expect(await unit.SmartMeasure(default)==true&&engine.Initialized==2,"no switch on transient");
-        int count=memory.Log.Count;
-        reads.Enqueue(bad with{Outage=true});
-        Expect(await unit.SmartMeasure(default)==null&&memory.Log.Count==count&&unit.Alive,"outage leaves profile unchanged");
-        int checks=0;
-        unit.GuardNetwork(()=>++checks==1);
-        reads.Enqueue(bad);
-        try{await unit.SmartMeasure(default);throw new Exception("changed network accepted");}
-        catch(EngineException e) when(e.Kind==Fault.Conflict){}
-        Expect(memory.Log.Count==count,"discard network changes");
-        await unit.Stop();unit.GuardNetwork(null);
-        unit.Id="1122334455667788";
-        Expect(unit.Remembered(true)==null,"no learning across networks");
-        unit.Id="0011223344556677";
-        memory.Log.Add(new(unit.Id,Mode.Direct,3,true,20,false,DateTime.UtcNow,"flowseal","general"));
-        memory.Log.Add(new(unit.Id,Mode.Direct,3,true,20,false,DateTime.UtcNow,"flowseal",Flowseal.ProfileId,Trial:true));
-        Expect(unit.Remembered(true)==known,"ignore experiments and legacy general");
-        memory.Log.Add(new(unit.Id,Mode.Direct,3,true,20,false,DateTime.UtcNow,"flowseal",Flowseal.ProfileId));
-        Expect(unit.Remembered(true)==Flowseal.Trial&&unit.Remembered(false)==known,"ALT12 requires approval, fallback retained");
-        reads.Enqueue(good);reads.Enqueue(good);
-        Expect(await unit.SmartStart(default)&&unit.Current==known,"fallback revalidated");
-        var other=new Plan(ByeDpi.Id,known.Profile=="standard"?"compact8":"standard",3);
-        memory.Log.Add(new(unit.Id,Mode.Direct,3,true,15,false,DateTime.UtcNow,other.Adapter,other.Profile));
-        reads.Enqueue(bad);reads.Enqueue(bad);
-        reads.Enqueue(good);reads.Enqueue(good);
-        Expect(await unit.Repair(known,false,default)&&unit.RolledBack&&unit.Current==known,"failed recovery rolls back and validates twice");
-        Expect(!await unit.Repair(known,false,default)&&unit.Alive,"bounded recovery");
-        await unit.Stop();
+        var core=new Core(memory,new IEngine[]{bye,new Flowseal()},_=>throw new Exception("unexpected probe"),()=>{},(_,_)=>{});
+        Expect(core.Current==direct&&!core.BeginAltRecovery()&&!core.Alive,"idle cannot recover or elevate");
+        Expect(!core.Reports.Any(x=>x.Info.Id=="flowseal"&&!x.Info.ExplicitOnly),"Flowseal requires manual consent");
 #if YT_ALT12
-        var fs=new Flowseal();
-        fs.Configure(Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!);
-        var learned=new Memory();
-        int measured=0;
-        var runner=new Core(learned,fs,_=>{measured++;return Task.FromResult(good);},()=>{},(_,_)=>{}){Id=unit.Id};
-        using var limit=new CancellationTokenSource(10000);
-        await runner.TrialRun(fs,limit.Token,async token=>{
-            Expect(await runner.SmartMeasure(token)==true&&runner.Alive&&measured==2,"approved worker stub requires two good samples");
-        });
-        Expect(runner.Current==Plan.Direct&&!fs.Healthy()&&!fs.Blocked&&runner.Remembered(true)==Flowseal.Trial,"worker stub clean stop and local memory");
+        var path=Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!;
+        Expect(KitWorker.Verify(path)==41&&KitWorker.Isolated(path),"protected profile and official archive");
+        var request=Flowseal.Request(path,Guid.NewGuid().ToString("N"),true);
+        Expect(request.ArgumentList[0]=="--flowseal-smart"&&request.Verb=="runas","smart request specification only");
 #endif
     }
     public static async Task<int> Run(string[] args)
@@ -315,7 +291,7 @@ class Tests
         static Process Child(string cmd)=>Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--test "+cmd){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true})!;
 #if NATIVE_KIT
-        if(args.Contains("--smart")){await SmartTests();return 0;}
+        if(args.Contains("--smart")){SmartTests();return 0;}
         if(args.Contains("--yt-profile")){
             var archive=Environment.GetEnvironmentVariable("FLOWDPI_TEST_ZIP")!;
             if(KitWorker.Verify(archive)!=41||!KitWorker.Isolated(archive))return 9;

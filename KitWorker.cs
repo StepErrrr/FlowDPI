@@ -37,7 +37,13 @@ static class KitWorker
         if(i<0||candidate.Length!=baseRules.Length||candidate[0]!=baseRules[0]||
            candidate[i]!=prefix+Method||candidate[i]==baseRules[i])throw new InvalidDataException();
         baseRules[i]=candidate[i];
-        return string.Join(" --new ",baseRules);
+        var result=string.Join(" --new ",baseRules);
+#if YT_ALT12
+        if(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(result)))!=
+            "9A2D4D41BF27DBFB4E393A86153D3FC45F41B038BD12F2A9D5A2B83C3BC746EB")
+            throw new EngineException(Fault.Integrity);
+#endif
+        return result;
     }
 #if FLOW_TESTS
     internal static bool Isolated(string path){
@@ -131,11 +137,12 @@ static class KitWorker
     }
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
     static extern bool CreateDirectoryW(string path,nint security);
-    public static int Run(string archive,string id,string owner){
+    public static int Run(string archive,string id,string owner,bool smart=false){
         if(!KitSystem.Admin||!Guid.TryParseExact(id,"N",out _)||!int.TryParse(owner,out int pid))return 2;
         using var parent=Process.GetProcessById(pid);
         if(parent.HasExited||!string.Equals(parent.MainModule?.FileName,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))return 2;
         EventWaitHandle Signal(string key)=>EventWaitHandle.OpenExisting(@"Local\FlowDPI-"+id+"-"+key);
+        using var renew=smart?Signal("renew"):null;
         using var stop=Signal("stop");using var dirty=Signal("dirty");using var ready=Signal("ready");
         using var file=Flowseal.LockFile(archive,Flowseal.ZipHash);
         file.Position=0;
@@ -179,6 +186,7 @@ static class KitWorker
             ready.Set();
             while(clock.Elapsed.TotalSeconds<300&&!parent.HasExited&&!stop.WaitOne(250)){
                 if(child.HasExited)return 8;
+                if(renew?.WaitOne(0)==true)clock.Restart();
             }
             return 0;
         }finally{

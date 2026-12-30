@@ -148,7 +148,7 @@ partial class Shell : Window
         prefs = memory; db = store;
         proxy=adapters.OfType<ByeDpi>().Single();
         proxy.Configure(new(prefs.ProxyHost,prefs.ProxyPort));
-        if(proxy.Detect()!=Fault.None&&!prefs.Smart)prefs.UseProxy=false;
+        if(prefs.Smart||proxy.Detect()!=Fault.None)prefs.UseProxy=false;
 #if YT_ALT12 && !FLOW_TESTS
         if(File.Exists(KitConsole.Archive)){
             try{trial.Configure(KitConsole.Archive);}catch(EngineException){/* unavailable until verified */}
@@ -194,7 +194,7 @@ partial class Shell : Window
         if (ph == Phase.Online && core.Verified != Phase.Online) { ph = Phase.Limited; reason = "Exited"; }
         phase = ph; note = reason; Draw();
     }
-    async void Toggle(bool once = false,bool compare=false,BrowserRoute? browser=null,bool fallback=false)
+    async void Toggle(bool once = false,bool compare=false,BrowserRoute? browser=null)
     {
         if (active != null) { if (!active.IsCancellationRequested) { Status(Phase.Stopping); active.Cancel(); } return; }
         if (!IsEnabled) return;
@@ -243,13 +243,12 @@ partial class Shell : Window
             {
                 t.ThrowIfCancellationRequested();
                 var id = first ? core.Id : prefs.Network();
-                if (id != core.Id) { fallback=false; Status(Phase.Stopping); await CloseApps();await core.Stop();engineLost=false; core.Id = id; first = true; failures = 0; core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null; }
+                if (id != core.Id) { Status(Phase.Stopping); await CloseApps();await core.Stop();engineLost=false; core.Id = id; first = true; failures = 0; core.Last = null; discord = youtube = null; quic = null;cdn=null;media=null; }
                 bool ok;
                 if(prefs.Smart){
                     if(first){core.ResetBudget();BindSmartNetwork();}
-                    var result=await SmartRoute(t,fallback);
-                    fallback=false;
-                    measuredViaProxy=core.Current.Adapter==ByeDpi.Id;
+                    var result=await SmartRoute(t);
+                    measuredViaProxy=false;
                     if(result==null&&core.Stage==Stage.Idle){Status(Phase.Limited,"approveAlt");break;}
                     ok=result==true;
                 }
@@ -307,6 +306,8 @@ partial class Shell : Window
     };
     string Note => note switch
     {
+        "altRetry"=>L("Rechecking ALT12 before rollback","Повторная проверка ALT12 перед откатом"),
+        "altRollback"=>L("ALT12 stopped · direct recheck failed","ALT12 остановлен · прямая проверка не пройдена"),
         "approveAlt"=>L("ALT12 available · manual approval required","Доступен ALT12 · требуется подтверждение"),
         "altMeasured"=>L("ALT12 · web checks passed · playback and voice unverified","ALT12 · веб-проверки пройдены · видео и голос не проверены"),
         "trial"=>L("Flowseal · compatibility unverified","Flowseal · совместимость не проверена"),
@@ -392,7 +393,7 @@ partial class Shell : Window
     }
     void Choose(bool use,bool smart=false){
         if(active!=null)return;
-        prefs.UseProxy=use;prefs.Smart=smart;
+        prefs.UseProxy=use&&!smart;prefs.Smart=smart;core.ResetBudget();
         core.Last=null;discord=youtube=null;quic=null;cdn=null;media=null;measuredViaProxy=false;
         Save();Status(Phase.Off);
     }
@@ -400,22 +401,16 @@ partial class Shell : Window
     {
         var a = core.Last;
         var mode=Stack(p,true);
-        var direct=Button(mode,L("Diagnostics","Диагностика"),()=>Choose(false),!prefs.UseProxy);
-        var local=Button(mode,"ByeDPI · SOCKS5",()=>Choose(true),prefs.UseProxy&&!prefs.Smart);
-        var smart=Button(mode,L("Smart","Авто"),()=>Choose(true,true),prefs.Smart);
-        smart.IsEnabled=active==null;
-        smart.ToolTip=L("Check direct access first, then local engines","Сначала проверить прямое подключение, затем локальные движки");
-        direct.IsEnabled=active==null;
-        local.IsEnabled=active==null&&proxy.Detect()==Fault.None;
+        var direct=Button(mode,L("Diagnostics","Диагностика"),()=>Choose(false),!prefs.UseProxy&&!prefs.Smart);
+        var smart=Button(mode,L("Smart","Авто"),()=>Choose(false,true),prefs.Smart);
+        smart.IsEnabled=direct.IsEnabled=active==null;
+        smart.ToolTip=L("Direct first, then ALT12 with approval","Сначала напрямую, затем ALT12 с подтверждением");
         Button(mode,"⚙",()=>{page=4;Draw();}).ToolTip=Pages[4];
-        var fault=proxy.Detect();
-        var label=fault!=Fault.None?L("Unavailable","Недоступен"):
-            proxy.Healthy()?"SOCKS5 · "+proxy.Endpoint:
-            prefs.UseProxy&&core.Stage==Stage.Initializing?L("Starting","Запуск"):
-            L("Stopped · Available","Остановлен · Доступен");
-        Row(p,"ByeDPI  ·  "+label,L("Network  ", "Сеть  ") + NetworkName,Accent);
+        var modeName=trialRunning&&(!prefs.Smart||kitSession)?L("Flowseal trial","Тест Flowseal"):prefs.Smart?L("Smart","Авто"):prefs.UseProxy?L("Manual SOCKS5","Ручной SOCKS5"):L("Diagnostics","Диагностика");
+        var engine=trial.Healthy()?"Flowseal":proxy.Healthy()?"ByeDPI":L("Off","Выключен");
+        Row(p,modeName+" · "+L("Engine","Движок")+" · "+engine,L("Network  ", "Сеть  ") + NetworkName,Accent);
         if(prefs.Smart&&active==null&&note=="approveAlt"&&trial.Archive!=null)
-            Button(p,L("Start ALT12 · 5 min (UAC)","Запустить ALT12 · 5 мин (UAC)"),RunTrial,true);
+            Button(p,L("Start ALT12 until stopped (UAC)","Запустить ALT12 до остановки (UAC)"),()=>RunTrial(true),true);
         var hero = Card(p, 14);
         var stage = new Grid { Height = prefs.UseProxy?146:190 }; hero.Children.Add(stage);
         var hue = phase == Phase.Online && core.Verified==Phase.Online ? "149670" : "2664DD";
@@ -447,10 +442,13 @@ partial class Shell : Window
         var action = Text(hero, ActionName, 15, Accent, true, true); action.Margin = new(0, 10, 0, 0);
         action.Cursor = System.Windows.Input.Cursors.Hand; action.MouseLeftButtonUp += (_, _) => Toggle();
         var info = Card(p,14);
-        if(prefs.UseProxy){
-            Row(info,L("Profile","Профиль")+" · "+(core.Current==Plan.Direct?"—":core.Current.Profile),
-                core.RolledBack?L("Rollback attempted","Попытка отката"):L("Recovery · ","Восстановление · ")+core.Repairs+" / 1");
+        if(prefs.UseProxy||prefs.Smart||trialRunning){
+            var profile=core.Current==Plan.Direct?(active==null?"—":L("Direct","Напрямую")):core.Current.Profile;
+            Row(info,L("Profile","Профиль")+" · "+profile,
+                (core.RolledBack?L("Rollback · ","Откат · "):"")+L("Recovery · ","Восстановление · ")+core.Repairs+" / 1");
         }
+        if(prefs.Smart&&active==null&&core.Remembered() is {} last)
+            Row(info,L("Last verified on this network","Проверено в этой сети"),last==Plan.Direct?L("Direct","Напрямую"):last.Profile);
         if(core.VerifiedBrowser is {} verified&&core.Alive){
             Row(info,verified+" · Discord API + WebSocket",Answer(true),Accent);
             Row(info,L("YouTube · metadata + thumbnail","YouTube · метаданные и миниатюра"),Answer(true),Accent);
@@ -461,6 +459,6 @@ partial class Shell : Window
         Row(info, L("HTTPS response", "Отклик HTTPS"), a?.Ms is int ms ? ms + L(" ms", " мс") : "—");
         ValidationStatus(info);
         if(prefs.UseProxy)RoutePanel(p);
-        else Text(p,L("Direct checks · Voice and playback unverified","Прямые проверки · Голос и видео не проверены"),13,Soft,false,true);
+        else if(!prefs.Smart&&!trialRunning)Text(p,L("Direct checks · Voice and playback unverified","Прямые проверки · Голос и видео не проверены"),13,Soft,false,true);
     }
 }

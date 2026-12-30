@@ -167,26 +167,17 @@ partial class Shell
         );
     }
 
-    async Task<bool?> SmartRoute(CancellationToken t,bool fallback){
-        var previous=core.Current;
-        bool? result=false;
-        if(!engineLost){
-            try{result=await core.SmartMeasure(t);}
-            catch(EngineException e) when(previous!=Plan.Direct&&e.Kind is Fault.Exited or Fault.Handshake){engineLost=true;}
-            if(result!=false)return result==true;
-        }
-        bool canOffer=!fallback&&trial.Archive!=null&&!trial.Blocked;
-        if(previous==Plan.Direct){
-            if(canOffer&&core.Remembered(true)==Flowseal.Trial)return null;
-            if(await core.SmartStart(t))return true;
-        }else{
-            await CloseApps();
-            bool lost=engineLost;engineLost=false;
-            if(core.Repairs==0&&await core.Repair(previous,lost,t))return true;
-            await core.Stop();
-        }
-        if(canOffer&&core.Last is {Internet:true,DnsFailed:false,Outage:false})return null;
+    async Task<bool?> SmartRoute(CancellationToken t){
+        if(core.Current!=Plan.Direct||core.Stage!=Stage.Idle)throw new EngineException(Fault.Conflict);
+        var ok=await core.SmartMeasure(t);
+        if(Core.SmartChoice(core.Current,ok,trial.Archive!=null&&!trial.Blocked)!=Flowseal.Trial)return ok==true;
+#if YT_ALT12
+        if(KitWorker.Verify(trial.Archive!)!=41)throw new EngineException(Fault.Integrity);
+        t.ThrowIfCancellationRequested();
+        return null; // Only the dedicated button can start the privileged worker.
+#else
         return false;
+#endif
     }
 
     async Task<bool> CheckRoute(CancellationToken t){

@@ -105,7 +105,7 @@ sealed class Validation(string network)
             handler.SslOptions.RemoteCertificateValidationCallback=Lab.Validate;
 #endif
             using var client=new HttpClient(handler){Timeout=System.Threading.Timeout.InfiniteTimeSpan};
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.1");
             var url=new UriBuilder("https",host,port,target==Target.Discord?"/api/v10/gateway":"/").Uri;
             using var reply=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,t);
             status=(int)reply.StatusCode;

@@ -14,6 +14,9 @@ class Program
             if(args is ["--kit"])return KitConsole.Run();
             if(args is ["--kit-check"])return KitConsole.Run(true);
             if(args is ["--flowseal-session",var zip,var session,var parent])return KitWorker.Run(zip,session,parent);
+#if YT_ALT12
+            if(args is ["--flowseal-smart",var archive,var id,var ownerId])return KitWorker.Run(archive,id,ownerId,true);
+#endif
 #endif
             if (args.FirstOrDefault() == "--worker") return (int)Fault.Quarantined;
 #if FLOW_TESTS

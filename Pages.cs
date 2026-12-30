@@ -120,6 +120,10 @@ partial class Shell
                 }
                 break;
             case 4:
+                Text(s,L("Advanced settings","Расширенные настройки"),17,Ink,true);
+                Button(s,L("Manual ByeDPI · SOCKS5","Ручной режим ByeDPI · SOCKS5"),()=>{
+                    page=0;Choose(true);
+                },prefs.UseProxy).IsEnabled=active==null&&proxy.Detect()==Fault.None;
                 if(Flowseal.Installed){
 #if NATIVE_KIT
                     Text(s,"Flowseal 2.0.0 · "+KitWorker.Label,17,Ink,true);
@@ -133,7 +137,7 @@ partial class Shell
                     bool idle=active==null&&!trial.Blocked&&core.Stage==Stage.Idle;
                     Button(actions,L("Choose ZIP","Выбрать ZIP"),PickArchive).IsEnabled=idle;
                     if(trialRunning)Button(actions,ActionName,()=>Toggle());
-                    else Button(actions,L("Start trial (UAC)","Начать тест (UAC)"),RunTrial).IsEnabled=idle&&trial.Archive!=null;
+                    else Button(actions,L("Start trial (UAC)","Начать тест (UAC)"),()=>RunTrial(false)).IsEnabled=idle&&trial.Archive!=null;
                     if(trialRunning&&trial.Healthy()){
                         var checks=Stack(s,true);
                         Button(checks,"YouTube · 60 "+L("s","с"),TrialVideo).IsEnabled=videoRoute==null;
@@ -199,7 +203,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "0.6.0 Preview");
+                Row(s, L("Current version", "Версия"), "0.6.1 Preview");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if (update != "busy") Button(s, L("Check for updates", "Проверить обновления"), () => Update(false), true);
                 Text(s, update switch
@@ -215,7 +219,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    0.6.0 Preview", 23, Accent, true);
+                Text(s, "FlowDPI    0.6.1 Preview", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -285,18 +289,27 @@ partial class Shell
         try{trial.Configure(picker.FileName);Draw();}
         catch{System.Windows.MessageBox.Show(L("Trial files failed verification.","Файлы теста не прошли проверку."));}
     }
-    async void RunTrial()
+    async void RunTrial(bool smart)
     {
+        if(smart&&(!prefs.Smart||kitSession||note!="approveAlt"))return;
         if(active!=null||trialRunning||trial.Blocked||trial.Archive==null||!IsEnabled)return;
         using var c=active=new CancellationTokenSource();
         trialRunning=true;desktop=null;trialVideo=Playback.Untested;
-        bool smart=prefs.Smart&&!kitSession,fallback=false;
+        bool rollback=false,restored=false,observing=false,directOnly=false;
+        if(!smart)core.ResetBudget();
         var network=core.Id;
         measuredViaProxy=false;
         async Task Observe(CancellationToken t){
+            observing=true;
             while(true){
                 var ok=await core.SmartMeasure(t);
-                if(ok==false){fallback=true;return;}
+                if(Core.SmartChoice(core.Current,ok,true)==Plan.Direct){
+                    if(!core.BeginAltRecovery()){rollback=true;return;}
+                    await Task.Delay(TimeSpan.FromSeconds(5),t);
+                    ok=await core.SmartMeasure(t);
+                    if(ok!=true){rollback=true;return;}
+                }
+                if(ok==true)trial.Renew();
                 Status(ok==true?Phase.Online:Phase.Limited,ok==true?"altMeasured":"trial");
                 await Task.Delay(TimeSpan.FromSeconds(60),t);
             }
@@ -309,22 +322,36 @@ partial class Shell
                 if(network.Length==0||prefs.Network()!=network||LinkCheck.State()!=TunnelState.NotDetected)
                     throw new EngineException(Fault.Conflict);
                 BindSmartNetwork();
+                Status(Phase.Analyze);
+                var direct=await core.SmartMeasure(c.Token);
+                if(direct!=false){directOnly=true;restored=direct==true;return;}
             }
-            await core.TrialRun(trial,c.Token,smart?Observe:null);
+            try{await core.TrialRun(trial,c.Token,smart?Observe:null);}
+            catch(EngineException ex) when(observing&&core.Stage==Stage.Idle&&!trial.Blocked&&ex.Kind is Fault.Worker or Fault.Exited){
+                rollback=true;
+            }
+            if(smart&&!c.IsCancellationRequested&&(rollback||observing)){
+                rollback=true;
+                c.Token.ThrowIfCancellationRequested();
+                core.MarkRollback();
+                core.Last=null;
+                Status(Phase.Recover);
+                restored=await core.SmartMeasure(c.Token)==true;
+            }
         }catch(OperationCanceledException){}
         catch(EngineException ex){error=ex.Kind;}
         catch{error=Fault.Worker;}
         finally{
-            fallback=fallback&&!c.IsCancellationRequested;
             core.GuardNetwork(null);
-            if(smart)core.Last=null;
+            if(!restored)core.Last=null;
             c.Cancel();videoRoute?.Dispose();
             active=null;trialRunning=false;
             if(trial.Blocked)error=Fault.Cleanup;
-            if(error==Fault.None)Status(Phase.Off,"trialDone");
+            if(error==Fault.None&&directOnly)Status(restored?Phase.Off:Phase.Limited,restored?"done":"possible");
+            else if(error==Fault.None&&rollback)Status(restored?Phase.Off:Phase.Limited,restored?"done":"altRollback");
+            else if(error==Fault.None)Status(Phase.Off,"trialDone");
             else Status(Phase.Error,error.ToString());
         }
-        if(fallback&&!closing&&error==Fault.None&&prefs.Network()==network)Toggle(fallback:true);
     }
     void AdapterStatus(Panel panel)
     {
@@ -363,7 +390,7 @@ partial class Shell
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/0.6.1");
             if (!download)
             {
                 asset = null; notes = "";

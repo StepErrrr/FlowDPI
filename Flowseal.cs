@@ -22,7 +22,11 @@ sealed class Flowseal : IEngine
     public string? Archive { get; private set; }
     public bool Blocked { get; private set; }
     Process? worker;
-    EventWaitHandle? ready,stop,dirty;
+    EventWaitHandle? ready,stop,dirty,renew;
+    internal void Renew(){
+        if(!Healthy()||renew==null)throw new EngineException(Fault.Exited);
+        renew.Set();
+    }
     public Fault Detect() => Blocked ? Fault.Cleanup : Archive==null ? Fault.Missing :
         Healthy() ? Fault.None : Fault.DriverMissing;
     public Fault Validate(Plan p) => p==Trial ? Fault.None : Fault.Unsupported;
@@ -61,11 +65,11 @@ sealed class Flowseal : IEngine
         using var zip=LockFile(path,ZipHash);
         Archive=path;
     }
-    internal static ProcessStartInfo Request(string archive,string id)
+    internal static ProcessStartInfo Request(string archive,string id,bool smart=false)
     {
 #if NATIVE_KIT
         var psi=new ProcessStartInfo(Environment.ProcessPath!){WorkingDirectory=Environment.SystemDirectory,UseShellExecute=true,Verb="runas"};
-        foreach(var arg in new[]{"--flowseal-session",archive,id,Environment.ProcessId.ToString()})
+        foreach(var arg in new[]{smart?"--flowseal-smart":"--flowseal-session",archive,id,Environment.ProcessId.ToString()})
 #else
         var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe")){
             WorkingDirectory=Environment.SystemDirectory,UseShellExecute=true,Verb="runas",
@@ -75,7 +79,7 @@ sealed class Flowseal : IEngine
             psi.ArgumentList.Add(arg);
         return psi;
     }
-    public async Task Prepare(CancellationToken t)
+    public async Task Prepare(CancellationToken t,bool smart=false)
     {
         t.ThrowIfCancellationRequested();
         if(worker!=null || Blocked || Archive==null)throw new EngineException(Fault.Conflict);
@@ -88,7 +92,8 @@ sealed class Flowseal : IEngine
         string id=Guid.NewGuid().ToString("N");
         EventWaitHandle Signal(string name)=>new(false,EventResetMode.ManualReset,@"Local\FlowDPI-"+id+"-"+name);
         ready=Signal("ready");stop=Signal("stop");dirty=Signal("dirty");
-        var psi=Request(Archive,id);
+        if(smart)renew=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\FlowDPI-"+id+"-renew");
+        var psi=Request(Archive,id,smart);
 #if FLOW_TESTS
         // Never allow a test build to invoke runas.
         psi=new ProcessStartInfo(Environment.ProcessPath!,"--test --trial-stub "+id){UseShellExecute=false,CreateNoWindow=true};
@@ -124,6 +129,7 @@ sealed class Flowseal : IEngine
             Blocked=true;throw new EngineException(Fault.Cleanup);
         }
         worker?.Dispose();worker=null;
+        renew?.Dispose();renew=null;
         ready?.Dispose();ready=null;stop?.Dispose();stop=null;dirty?.Dispose();dirty=null;
         return Task.CompletedTask;
     }
@@ -135,7 +141,7 @@ partial class Core
     {
         if(Stage!=Stage.Idle)throw new EngineException(Fault.Conflict);
         try{
-            await trial.Prepare(t);
+            await trial.Prepare(t,observe!=null);
             await session.Start(Flowseal.Trial,t);
             report(Phase.Test,"trial");
             if(observe==null)await trial.Wait(t);

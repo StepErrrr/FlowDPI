@@ -1,5 +1,4 @@
-# FlowDPI 0.6.0 Preview
-- Branch dev/0.6.0-smart from f6338c0. NativeKit=true, YouTubeAlt12=true. SmartEngine.cs, SmartUI.cs. Separate local SQLite in StepErrrr/FlowDPI-060-Preview.
-- Profile pin 9A2D4D41BF27DBFB4E393A86153D3FC45F41B038BD12F2A9D5A2B83C3BC746EB. Original 0.5.2 release and backup live outside this tree.
-- Release QA clean. 16 Smart tests, official rule isolation, 198 regression checks including 50 integration, 4 UI checks. ../../work/qa060/results.txt, ui.txt.
-- Flowseal requires explicit approval for each 300 s session. No live 0.6.0 driver, playback, voice or provider validation. Prior Wi-Fi results apply only to 0.5.2.
+# FlowDPI 0.6.1 Preview
+- dev/0.6.1-priority from 0f4e876. NativeKit=true, YouTubeAlt12=true. Local 0.6 preview history retained.
+- SmartEngine.cs, Pages.cs, Window.cs. Direct first. Pinned ALT12 requires manual approval. ByeDPI manual only. Healthy Smart sessions renew the 300 s watchdog. Diagnostic trials stay bounded.
+- 13 targeted checks passed including real SQLite, profile pin and selection policy. No privileged launch, live service or driver result for 0.6.1. Stable 0.5.2 is external to this worktree.
