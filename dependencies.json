@@ -1,55 +1,7 @@
 {
   "schema": 1,
-  "product": "FlowDPI 1.0.0 RC 1",
+  "product": "FlowDPI-1.0.0-portable-review.1",
   "platform": "win-x64",
-  "distribution": "portable with optional explicit proxy or diagnostics only",
-  "zapret": {
-    "version": "v72.13",
-    "repository": "https://github.com/bol-van/zapret",
-    "url": "https://github.com/bol-van/zapret/releases/download/v72.13/zapret-v72.13.zip",
-    "expectedZipSha256": "C493E33A0DC4EBA23A8686EFDABA55F59755AD6ADE3564AEBD9D13F4C65E2E0C",
-    "localZipSha256": null,
-    "archiveSize": 7959200,
-    "checksums": "https://github.com/bol-van/zapret/releases/download/v72.13/sha256sum.txt",
-    "checksumsSha256": "3FBB8E0A99C6CD7CDC1ACC316BDB6DD279E5595587F1398D3BAEF25E66CD4D5D",
-    "license": "MIT",
-    "licenseUrl": "https://raw.githubusercontent.com/bol-van/zapret/v72.13/docs/LICENSE.txt",
-    "licenseSha256": "DCF5ABD3E5D876C1065982871C0CEC7368C0E61FC795C541798729516BB6B54F",
-    "state": "BLOCKED",
-    "bundled": false,
-    "detection": "Trojan:Win32/Suschil!rfn",
-    "resource": "work/z.zip",
-    "member": null,
-    "events": [
-      1116,
-      1117
-    ],
-    "action": "Quarantined",
-    "expectedX64": {
-      "winws.exe": "A14BFF1DF6234EA555D2E0C61B589F0707C0B12D6C9B7EECCDA76012154996E8",
-      "cygwin1.dll": "103104A52E5293CE418944725DF19E2BF81AD9269B9A120D71D39028E821499B"
-    },
-    "releaseCommit": "87e058624c72863db53bdaf7fb6f16576dddb6ab",
-    "support": "EOL",
-    "sourceBuild": "not attempted"
-  },
-  "winDivert": {
-    "version": "2.2.2-A",
-    "repository": "https://github.com/basil00/WinDivert",
-    "url": "https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip",
-    "zipSha256": "63CB41763BB4B20F600B6DE04E991A9C2BE73279E317D4D82F237B150C5F3F15",
-    "license": "LGPL-3.0 or GPL-2.0 per release LICENSE",
-    "licenseUrl": "https://raw.githubusercontent.com/basil00/WinDivert/v2.2.2/LICENSE",
-    "licenseSha256": "14A0CB5214D536E4FDAE6AA3F5696F981EEDA106CD026E9794BBA489EE79D628",
-    "state": "STATIC_ONLY",
-    "bundled": false,
-    "driverSignerThumbprint": "043589F75FCE2795E7F2CC3E526D46784D5DDAB3",
-    "dllSignature": "NotSigned",
-    "expectedX64": {
-      "WinDivert.dll": "C1E060EE19444A259B2162F8AF0F3FE8C4428A1C6F694DCE20DE194AC8D7D9A2",
-      "WinDivert64.sys": "8DA085332782708D8767BCACE5327A6EC7283C17CFB85E40B03CD2323A90DDC2"
-    }
-  },
   "runtime": {
     "name": ".NET Desktop",
     "version": "10.0.16",
@@ -61,31 +13,6 @@
       "microsoft.windowsdesktop.app.runtime.win-x64": "78F2004AA778CD044CDCB0250B4D389FF12C5263EB3BE856DD2DB9991BD4ECB2"
     }
   },
-  "reviewed": "2026-12-28",
-  "researchOnly": [
-    {
-      "repo": "bol-van/zapret2",
-      "tag": "v1.0.9",
-      "asset": "zapret2-v1.0.9.zip",
-      "publishedSHA256": "e0c9bcc6044e285717bab15a2d32f9cb2ea1c266f51bcea03277d6509e47789f",
-      "license": "MIT",
-      "url": "https://github.com/bol-van/zapret2/releases/download/v1.0.9/zapret2-v1.0.9.zip",
-      "bundled": false,
-      "executed": false,
-      "approved": false
-    },
-    {
-      "repo": "ValdikSS/GoodbyeDPI",
-      "tag": "0.2.3rc3",
-      "asset": "goodbyedpi-0.2.3rc3-2.zip",
-      "publishedSHA256": null,
-      "license": "Apache-2.0",
-      "url": "https://github.com/ValdikSS/GoodbyeDPI/releases/download/0.2.3rc3/goodbyedpi-0.2.3rc3-2.zip",
-      "bundled": false,
-      "executed": false,
-      "approved": false
-    }
-  ],
   "byeDpi": {
     "repo": "https://github.com/hufrea/byedpi",
     "tag": "v0.17.3",
@@ -98,33 +25,6 @@
     "licenseSha256": "18C854C6C25DFFEFE4B522CF1BDF5D15278A25CA785948258BDDB94393F575EB",
     "kavlSha256": "0A610F9C2C519F83C1388463F35820E402EFCA4825F93CE32C6F3277406822A2",
     "sha256": "08AFE6468FC88DFB10E7B5EF1933F9478C496257111EC3C706283531D16BB122",
-    "bundled": "full only",
-    "upstreamBinaryUnused": {
-      "repo": "hufrea/byedpi",
-      "tag": "v0.17.3",
-      "asset": "byedpi-17.3-x86_64-w64.zip",
-      "publishedSHA256": "70d2c94147193cb915f9c6eb5144b8d404dacbcfa90bda2383b6b211afafa456",
-      "license": "MIT",
-      "url": "https://github.com/hufrea/byedpi/releases/download/v0.17.3/byedpi-17.3-x86_64-w64.zip",
-      "bundled": false,
-      "executed": false,
-      "approved": false
-    }
-  },
-  "edge": {
-    "optional": true,
-    "bundled": false,
-    "license": "Microsoft Edge, installed under user license",
-    "verification": "WinVerifyTrust cached policy and Microsoft Corporation signer, Program Files",
-    "versionTested": "159.0.4402.78",
-    "docs": "https://learn.microsoft.com/en-us/deployedge/edge-learnmore-cmdline-options-proxy-settings"
-  },
-  "chrome": {
-    "optional": true,
-    "bundled": false,
-    "license": "Google Chrome, separately installed under user license",
-    "verification": "WinVerifyTrust cached policy and Google LLC signer, Program Files",
-    "versionTested": "159.0.8154.108",
-    "docs": "https://chromium.googlesource.com/chromium/src/+/HEAD/net/docs/proxy.md"
+    "bundled": "full only"
   }
 }

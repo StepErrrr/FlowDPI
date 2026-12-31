@@ -1,40 +1,22 @@
-FlowDPI 1.0.0 RC 1 · StepErrrr
+# FlowDPI Portable · Third-party notices / Сторонние компоненты
 
-Optional external package, provided separately by the user
-Flowseal zapret-discord-youtube 2.0.0 © 2024–2026 Flowseal (MIT), general.bat with the official YouTube rule from general (ALT12).bat, lists and Lua. https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0
-Zapret2 v1.0.7 © 2016–2026 bol-van (MIT), winws2 and Lua. https://github.com/bol-van/zapret2/tree/v1.0.7
-WinDivert (LGPLv3 or GPLv2) and Cygwin (LGPL with linking exception) remain external. Keep original notices and meet corresponding source obligations before redistribution.
+The proposed FlowDPI restrictions apply only to original material owned by StepErrrr. Third-party terms prevail for their respective components. Keep all applicable notices with copies. Ограничения на собственный код FlowDPI не отменяют лицензии сторонних компонентов.
 
-Portable, installer and source ZIP / Portable, установщик и архив исходников
+## Included / В комплекте
 
-ByeDPI v0.17.3 · MIT · © 2024 hufrea · https://github.com/hufrea/byedpi/tree/v0.17.3
-Includes kavl · MIT · © 2018 Attractive Chaos. See licenses/ByeDPI.txt and licenses/kavl.txt.
+- [ByeDPI v0.17.3](https://github.com/hufrea/byedpi/tree/7efde1b1296eaaa187b70e951894dde17527489c) © 2024 hufrea, MIT. Both packages contain engine/ciadpi.exe. See licenses/ByeDPI.txt.
+- kavl © 2018 Attractive Chaos, MIT, licenses/kavl.txt.
+- [Zig 0.14.1](https://github.com/ziglang/zig/blob/0.14.1/LICENSE) compiler runtime © Zig contributors, MIT/Expat, licenses/Zig.txt.
+- [MinGW-w64 runtime](https://github.com/ziglang/zig/blob/0.14.1/lib/libc/mingw/COPYING) © 2009–2013 mingw-w64 project. ZPL 2.1 with file-specific exceptions. See licenses/MinGW-w64.txt and licenses/MinGW-file-notices.txt for original notices, conditions and disclaimers, including Todd C. Miller, NetBSD Foundation, David M. Gay and Lucent Technologies. References do not imply endorsement.
+- Portable includes [Microsoft.NETCore.App.Runtime.win-x64](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/10.0.16) and [Microsoft.WindowsDesktop.App.Runtime.win-x64](https://www.nuget.org/packages/Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.16), versions 10.0.16. © .NET Foundation and Contributors and respective copyright holders. Package license MIT. Keep licenses/NET.txt, licenses/WindowsDesktop.txt and licenses/THIRD-PARTY-NOTICES.TXT including MsQuic and individual third-party terms. Microsoft native runtime files are supplied as parts of the runtime.
 
-Included / В комплекте
+## Separate user import / Отдельный импорт
 
-.NET Runtime & Windows Desktop 10.0.16 x64
-MIT · © .NET Foundation and Contributors
-See licenses/NET.txt, WindowsDesktop.txt and THIRD-PARTY-NOTICES.TXT.
+The following binaries are not distributed in these packages. Their notices are supplied for reference. Двоичные файлы перечисленных ниже проектов в поставку не входят.
 
-Windows system SQLite (winsqlite3.dll) · SQLite core is public domain. The DLL remains part of Windows.
+- [Flowseal 2.0.0](https://github.com/Flowseal/zapret-discord-youtube/tree/2.0.0) © 2024–2026 Flowseal and © 2016–2026 bol-van. General profile with the YouTube rule from ALT12. See licenses/Flowseal-2.0.0.txt. MIT for original work, not a blanket grant covering the archive.
+- [Zapret2 v1.0.7](https://github.com/bol-van/zapret2/tree/v1.0.7) © 2016–2026 bol-van, MIT, licenses/Zapret2-v1.0.7.txt. LuaJIT reference in licenses/LuaJIT-reference.txt.
+- [WinDivert](https://github.com/basil00/WinDivert/blob/v2.2.2/LICENSE), Basil Projects, LGPLv3 or GPLv2, licenses/WinDivert-2.2.2-A.txt.
+- [Cygwin](https://cygwin.com/licensing.html), LGPLv3+ for applicable library code with a linking exception. See licenses/Cygwin-CYGWIN_LICENSE.txt, Cygwin-COPYING.txt and Cygwin-COPYING.LIB.txt. No assertion is made that the external DLLs can be redistributed using only these reference notices.
 
-External / Отдельно
-
-Google Chrome is optional, separately installed under Google terms. No Chrome binary is bundled. The independent MDN sample is fetched at runtime without redistribution.
-
-Microsoft Edge is optional and installed independently under Microsoft's terms. No Edge binary or SDK is distributed. YouTube's IFrame Player API is loaded remotely only on playback test request in the production browser session.
-
-Historical reference only / Архивная справка · Zapret winws v72.13 · MIT · © 2016–2024 bol-van
-https://github.com/bol-van/zapret/blob/v72.13/docs/LICENSE.txt
-See licenses/Zapret-reference.txt. Archive quarantined on the build host. No local executable version verification.
-
-WinDivert 2.2.2-A · Basil Projects · windivert.h (C) 2019, all rights reserved.
-The packaged LICENSE offers LGPL version 3 or GPL version 2. See licenses/WinDivert-2.2.2-A.txt.
-https://github.com/basil00/WinDivert/releases/tag/v2.2.2
-
-Cygwin · upstream licensing and linking exception
-https://cygwin.com/licensing.html
-
-The per-user installer uses Inno Setup 7.1.1 by Jordan Russell and Martijn Laan. See licenses/InnoSetup.txt.
-
-No winws, WinDivert or Cygwin binaries are included. The Inno Setup compiler is not redistributed. The Windows installer contains the Inno Setup runtime.
+Windows provides winsqlite3.dll and system APIs. No Windows system SQLite DLL, Chrome, Edge, Discord client, video content or installer is included. Product names identify compatibility and do not imply affiliation.

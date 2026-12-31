@@ -1,8 +1,10 @@
 bin/
 obj/
-publish/
 dist/
-*.db*
 *.user
+*.db*
+*.pfx
+*.key
+*.pem
+.env
 .vs/
-engine/

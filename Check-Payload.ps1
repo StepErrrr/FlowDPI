@@ -22,7 +22,7 @@ foreach($pair in $m.runtime.packages.PSObject.Properties){
     }finally{$zip.Dispose()}
 }
 $core=@('FlowDPI.dll','FlowDPI.exe','FlowDPI.runtimeconfig.json','FlowDPI.deps.json')
-$docs=@('BENCHMARK_METHODOLOGY.md','APPLICATION_COMPATIBILITY.md','REAL_NETWORK_VALIDATION.md','TEST_EVIDENCE_FORMAT.md','SMART_ROUTING.md','ADAPTIVE_ENGINE.md','NETWORK_DNA.md','BYEDPI_INTEGRATION.md','ROUTING_RESEARCH.md','DEVELOPMENT_STATE.md','CHANGELOG.md','licenses/ByeDPI.txt','licenses/kavl.txt','ENGINE_COMPARISON.md','ENGINE_ROADMAP.md','ARCHITECTURE.md','README.md','INSTALL.md','SECURITY.md','QA.md','LICENSE','THIRD_PARTY_NOTICES.md','dependencies.json','licenses/NET.txt','licenses/WindowsDesktop.txt','licenses/THIRD-PARTY-NOTICES.TXT','licenses/InnoSetup.txt','licenses/WinDivert-2.2.2-A.txt','licenses/Zapret-reference.txt')
+$docs=@('README.md','README-RU.md','LICENSE','COPYRIGHT','SECURITY.md','THIRD_PARTY_NOTICES.md','licenses/ByeDPI.txt','licenses/Cygwin-COPYING.LIB.txt','licenses/Cygwin-COPYING.txt','licenses/Cygwin-CYGWIN_LICENSE.txt','licenses/Flowseal-2.0.0.txt','licenses/kavl.txt','licenses/LuaJIT-reference.txt','licenses/MinGW-file-notices.txt','licenses/MinGW-w64.txt','licenses/NET.txt','licenses/THIRD-PARTY-NOTICES.TXT','licenses/WinDivert-2.2.2-A.txt','licenses/WindowsDesktop.txt','licenses/Zapret2-v1.0.7.txt','licenses/Zig.txt')
 foreach($rel in $core+$docs){if(!(Test-Path -LiteralPath "$root/$rel" -PathType Leaf)){throw "Missing $rel"}}
 if(!$DiagnosticOnly -and !(Test-Path "$root/engine/ciadpi.exe" -PathType Leaf)){throw 'Missing proxy'}
 if(!$NativeKit -and !$DiagnosticOnly -and !(Test-Path "$root/trial/Test-Flowseal.ps1" -PathType Leaf)){throw 'Missing trial script'}
@@ -41,6 +41,6 @@ foreach($item in Get-ChildItem -LiteralPath $root -Force -Recurse){
     else{throw "Unknown or modified payload file: $name"}
 }
 $assembly=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$root/FlowDPI.dll"))
-if($assembly -match 'RunNative|OwnJob|<Bench>|<Smoke>|Kestrel|\bFake\b'){throw 'Test or legacy launch code present'}
-if((Get-Item "$root/FlowDPI.exe").VersionInfo.ProductVersion -notlike '1.0.0-rc.1*'){throw 'Version mismatch'}
+if($assembly -match 'UpdatePublicKey|UpdateRoots|RunNative|OwnJob|<Bench>|<Smoke>|Kestrel|\bFake\b'){throw 'Test or legacy launch code present'}
+if((Get-Item "$root/FlowDPI.exe").VersionInfo.ProductVersion -notlike '1.0.0-portable-review.1*'){throw 'Version mismatch'}
 "Verified $count runtime files against signed packages"

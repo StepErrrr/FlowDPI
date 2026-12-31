@@ -7,22 +7,15 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ApplicationIcon>Flow.ico</ApplicationIcon>
-    <Version>1.0.0-rc.1</Version>
-    <DefineConstants Condition="'$(FlowTests)'=='true'">$(DefineConstants);FLOW_TESTS</DefineConstants>
-    <DefineConstants Condition="'$(NativeKit)'=='true'">$(DefineConstants);NATIVE_KIT</DefineConstants>
-    <DefineConstants Condition="'$(NativeKit)'=='true' And '$(YouTubeAlt2)'=='true'">$(DefineConstants);YT_ALT2</DefineConstants>
-    <DefineConstants Condition="'$(NativeKit)'=='true' And '$(YouTubeAlt12)'=='true'">$(DefineConstants);YT_ALT12</DefineConstants>
+    <Version>1.0.0-portable-review.1</Version>
+    <DefineConstants>$(DefineConstants);NATIVE_KIT;YT_ALT12</DefineConstants>
+    <DebugType>none</DebugType>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>StepErrrr</Authors>
     <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
   </PropertyGroup>
-  <ItemGroup Condition="'$(UpdatePublicKey)'!=''">
-    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(FlowTests)'!='true'"><Compile Remove="Tests.cs;Lab.cs"/></ItemGroup>
-  <ItemGroup Condition="'$(FlowTests)'=='true'"><FrameworkReference Include="Microsoft.AspNetCore.App"/></ItemGroup>
   <ItemGroup><None Update="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
-  <ItemGroup Condition="'$(DiagnosticOnly)'!='true'">
-    <None Condition="'$(NativeKit)'!='true'" Update="Test-Flowseal.ps1" TargetPath="trial/Test-Flowseal.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+  <ItemGroup>
     <None Update="engine/ciadpi.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
 </Project>
