@@ -1,41 +1,89 @@
-# FlowDPI 1.0.0 Portable
-StepErrrr · Windows 10 version 1809 or later / Windows 11 · x64 · [Русский](README-RU.md)
+<p align="center">
+  <img src="docs/brand/flowdpi.svg" width="100%" alt="FlowDPI · Windows x64 Portable · StepErrrr">
+</p>
 
-FlowDPI checks access to Discord and YouTube, shows each service separately and stores network profiles locally. Portable only. Online updates are disabled.
+<p align="center">
+  <a href="README-RU.md">Русский</a> &nbsp;·&nbsp; <strong>English</strong>
+</p>
 
-[Install and recover](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+<h3 align="center">Check YouTube and Discord connectivity in one window</h3>
+<p align="center">
+  Automatic ALT12 setup &nbsp;·&nbsp; Local network profiles &nbsp;·&nbsp; No installation
+</p>
 
-StepErrrr Source Available License 1.1 applies to the original materials. See LICENSE and COPYRIGHT. This package has no Authenticode publisher signature. Windows may warn or block startup. Do not bypass security warnings.
+<p align="center">
+  <a href="https://github.com/StepErrrr/FlowDPI/releases/download/v1.0.0/FlowDPI-1.0.0-win-x64.zip"><img src="docs/brand/en.svg" width="318" alt="Download FlowDPI for Windows x64 (ZIP)"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/StepErrrr/FlowDPI/releases/tag/v1.0.0">Release v1.0.0</a> &nbsp; · &nbsp;
+  <a href="https://github.com/StepErrrr/FlowDPI/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256</a> &nbsp; · &nbsp;
+  <a href="INSTALL.md">Installation</a> &nbsp; · &nbsp;
+  <a href="TROUBLESHOOTING.md">Troubleshooting</a>
+</p>
 
 ## First launch
 
-**ALT12 requirements.** Use one active physical Ethernet or Wi-Fi adapter with IPv4 and no VPN, tunnel or proxy. Running INCY blocks ALT12 even with per-app exclusions. If you need a VPN, use a separate PC with direct access. Keep security protections enabled. INCY compatibility is deferred for consideration in 1.1.
+**Windows 10 (1809 or later) or Windows 11 · x64.** The ZIP includes the .NET runtime.
 
-1. Compare the ZIP's SHA-256 against a trusted copy of SHA256SUMS.txt. Extract the entire folder to a new local directory. Keep earlier versions separate. No installer, SDK or separate .NET runtime is required.
-2. Run START.cmd as a regular user. Press **Connect** in Smart mode. ALT12 is the default. Direct-first checks are optional in Settings.
-3. FlowDPI checks the local package. If needed, it downloads zapret-discord-youtube-2.0.0.zip from the official Flowseal GitHub release over HTTPS and verifies its pinned SHA-256 and contents. Manual import is optional in Advanced settings.
-4. Launch ALT12 only if you accept the Windows elevation prompt and the possible effect of WinDivert on traffic from other programs. Stop through the app or tray. If another filter is active, exit its owner normally. Never remove an unfamiliar driver or turn off protections.
+> [!IMPORTANT]
+> ALT12 needs a single active Ethernet or Wi-Fi adapter with IPv4 and a direct connection. A VPN, tunnel, proxy or running INCY process blocks startup, even with app exclusions. If you need a VPN for work, use a separate PC for FlowDPI.
 
-Discord web access does not verify voice. YouTube metadata does not establish playback. HTTPS timings do not measure gaming latency. Results vary by network. Experimental ByeDPI is manual under Advanced settings.
+1. [Download the Portable ZIP](https://github.com/StepErrrr/FlowDPI/releases/download/v1.0.0/FlowDPI-1.0.0-win-x64.zip), [verify its checksum](INSTALL.md) and extract the entire folder to a new location.
+2. Run `START.cmd` as a regular user. In **Smart** mode, press **Connect**.
+3. FlowDPI checks the local ALT12 package. If needed, it downloads the [Flowseal 2.0.0 release asset](https://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0) over HTTPS and verifies its SHA-256 and contents. No manual import is required.
+4. Approve the expected Windows prompt only if you intend to start ALT12. WinDivert can affect traffic from other apps. Press **Disconnect** to stop the session.
 
-## Manual updates and recovery
+> [!WARNING]
+> FlowDPI.exe, FlowDPI.dll and ciadpi.exe have no Authenticode signature. If Windows blocks a file or reports a threat, stop. Keep security protections enabled. [Security policy](SECURITY.md)
 
-Online updates are disabled. Exit from the tray, save the previous version and back up the entire closed profile directory. Extract each new build into a separate empty folder. Never install over a working copy. To recover, close the new build and use the previous folder with its original database.
+## Interface
 
-Portable still writes local data. Version 1.0.0 uses %LOCALAPPDATA%\StepErrrr\FlowDPI-100. The separate engine archive is shared under %LOCALAPPDATA%\StepErrrr\FlowDPI\engines\Flowseal\2.0.0. Diagnostics contact public services. See SECURITY.md and THIRD_PARTY_NOTICES.md.
+<table>
+  <tr>
+    <td width="50%"><a href="screenshots/rc1-ru.png"><img src="screenshots/rc1-ru.png" alt="Russian home screen in light mode"></a></td>
+    <td width="50%"><a href="screenshots/rc1-en.png"><img src="screenshots/rc1-en.png" alt="English home screen in dark mode"></a></td>
+  </tr>
+  <tr>
+    <td align="center">Light · Russian</td>
+    <td align="center">Dark · English</td>
+  </tr>
+</table>
 
-## Terms and contact
+<sub>Screenshots from RC1. Button labels and the connection sequence changed in 1.0.0.</sub>
 
-[License 1.1](LICENSE) · [Copyright](COPYRIGHT) · [Commercial requests](COMMERCIAL.md) · [Branding](TRADEMARK.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+## What the status means
 
-The license permits free personal use, study and private modifications. Commercial use and distribution of derivative builds require written permission, subject to section 4.
+| Panel | What to look for |
+| --- | --- |
+| Engine | ALT12 is the default. Settings also lets you check direct access first. Experimental ByeDPI is manual. |
+| Services | YouTube website and metadata checks are separate from Discord API and Gateway checks. Playback and voice need their own tests. |
+| Network | Profiles are stored locally. HTTPS response time measures a web request, not game or voice latency. |
 
-For general inquiries, permission requests and private vulnerability reports, contact StepErrrr at [step.errrr.contact@proton.me](mailto:step.errrr.contact@proton.me).
+<details>
+<summary><strong>What was tested in 1.0.0?</strong></summary>
 
-## Code and artwork
+The user confirmed ALT12 startup, YouTube playback, Discord use and network restoration after disconnect on another PC without a VPN. Playback duration and decoded frames were not measured. Separate Discord API and Gateway logs come from Auto 1. No separate Discord Voice measurement is available for 1.0.0. Results vary by network.
 
-StepErrrr maintains FlowDPI. Development included assistance from OpenAI Codex. The application icon was drawn programmatically with System.Drawing using code generated by Codex. See [component credits](THIRD_PARTY_NOTICES.md) and [ownership limits](COPYRIGHT). No exclusive rights in AI output are asserted.
+</details>
 
-[License 1.1](LICENSE) · [Russian edition](LICENSE-RU.md) · [Contact StepErrrr](mailto:step.errrr.contact@proton.me)
+<details>
+<summary><strong>Manual updates, profiles and rollback</strong></summary>
 
-The user confirmed ALT12 startup, YouTube playback, Discord use and network restoration after disconnect on another PC without a VPN using this 1.0.0 build. Playback duration and frame counts were not measured. No separate Discord API, Gateway or Voice measurements are available for this build. The Auto 1 log confirms YouTube HTTPS, Discord API and Gateway only for Auto 1.
+Automatic app updates are disabled. Exit from the tray, keep the previous version and back up the profile before extracting a new version into a separate folder. To roll back, close the new version and restore the previous folder and its matching profile.
+
+- Profile for 1.0.0 — `%LOCALAPPDATA%\StepErrrr\FlowDPI-100`
+- Shared engine cache — `%LOCALAPPDATA%\StepErrrr\FlowDPI\engines\Flowseal\2.0.0`
+
+Diagnostics contact external services. [Installation and recovery](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md)
+
+</details>
+
+## Source and licensing
+
+[Build instructions](BUILD.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Copyright](COPYRIGHT) · [Branding](TRADEMARK.md)
+
+The [StepErrrr Source Available License 1.1](LICENSE) permits free personal use, study and private modifications. Commercial use and distribution of copies or derivative builds require [written permission](COMMERCIAL.md), subject to section 4. Third-party licenses remain in effect.
+
+Maintained by **StepErrrr** with assistance from OpenAI Codex. The app icon was drawn with System.Drawing using Codex-generated code. No exclusive rights in AI output are asserted.
+
+**Contact** · [step.errrr.contact@proton.me](mailto:step.errrr.contact@proton.me) for questions, licensing and private security reports.
