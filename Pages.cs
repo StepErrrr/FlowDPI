@@ -17,6 +17,7 @@ partial class Shell
         switch (page)
         {
             case 1:
+                Scan(s);
                 Button(s, active == null ? L("Run direct checks", "Проверить напрямую") : ActionName, () => Toggle(true), true);
                 Text(s, State + "   " + Note, 14, Soft);
                 if(a!=null)Text(s,trialRunning?"Flowseal · "+Flowseal.ProfileId:measuredViaProxy?"SOCKS5 · "+proxy.Endpoint:L("Direct measurements","Прямые измерения"),14,Accent,true);
@@ -66,6 +67,7 @@ partial class Shell
 
                 break;
             case 2:
+                NetworkPanel(s);s=Card(p);
                 Text(s, L("Local network profiles", "Локальные профили сетей"), 19, Accent, true);
                 Text(s, L("Local history uses salted network IDs. Similar networks may share a profile.", "История привязана к локальному хешу сети. Похожие сети могут совпасть."), 14, Soft);
                 foreach(var network in prefs.Log.AsEnumerable().Reverse().Select(x=>x.Id).Concat(prefs.Readings.Select(x=>x.Network)).Distinct())
@@ -131,14 +133,21 @@ partial class Shell
                     Row(s, ConfigName(x)+(x.Trial?L(" · Trial"," · Тест"):"")+(x.DurationMs is int duration?" · "+duration+L(" ms"," мс"):"") + (x.Recovery ? "   ↻" : ""), (x.Ok ? L("OK", "Успех") : L("Failed", "Сбой")) + "    " + (x.Ms?.ToString() ?? "—") + L(" ms", " мс"));
                 }
                 break;
-            case 4:
-                Text(s,L("Advanced settings","Расширенные настройки"),17,Ink,true);
+            case 8:
+                Row(s,"ALT12   /   Flowseal",AltStatus,Accent);
+                Text(s,AltHint,14,Soft);
+                var modes=Stack(s,true);
+                Button(modes,L("Automatic","Авто"),()=>Choose(false,true),prefs.Smart).IsEnabled=active==null;
+                Button(modes,L("Direct checks","Прямые проверки"),()=>Choose(false),!prefs.UseProxy&&!prefs.Smart).IsEnabled=active==null;
+                s=Card(p);
+                Text(s,L("Advanced settings","Расширенные настройки"),17,Accent,true);
                 var directFirst=new CheckBox{Content=L("Check direct access before ALT12","Проверять прямой доступ перед ALT12"),IsChecked=prefs.PreferDirect,IsEnabled=active==null,Foreground=Ink,Margin=new(0,8,0,8)};
                 directFirst.Click+=(_,_)=>{prefs.PreferDirect=directFirst.IsChecked==true;Save();Draw();};
                 s.Children.Add(directFirst);
                 Button(s,L("ByeDPI · manual · experimental","ByeDPI · вручную · эксперимент"),()=>{
                     page=0;Choose(true);
                 },prefs.UseProxy).IsEnabled=active==null&&proxy.Detect()==Fault.None;
+                s=Card(p);
                 if(Flowseal.Installed){
 #if NATIVE_KIT
                     Text(s,"Flowseal 2.0.0 · "+KitWorker.Label,17,Ink,true);
@@ -178,8 +187,8 @@ partial class Shell
                     s=Card(p);
                 }
                 Text(s,L("Explicit local proxy","Локальный прокси"),17,Ink,true);
-                Text(s,L("Select ByeDPI on Home, then set SOCKS5 in the client. Other apps are unchanged. Any local user can access this unauthenticated port.",
-                    "Выберите ByeDPI на главной и укажите SOCKS5 в клиенте. Другие приложения не переключаются. Порт доступен локальным пользователям без пароля."),14,Soft);
+                Text(s,L("Select ByeDPI under Engines, then set SOCKS5 in the client. Other apps are unchanged. Any local user can access this unauthenticated port.",
+                    "Выберите ByeDPI в разделе «Движки» и укажите SOCKS5 в клиенте. Другие приложения не переключаются. Порт доступен локальным пользователям без пароля."),14,Soft);
                 var inputs=Stack(s,true);
                 var address=new ComboBox{ItemsSource=new[]{"127.0.0.1","127.0.0.2"},SelectedItem=prefs.ProxyHost,Width=135,Height=32,Margin=new(0,0,8,0)};
                 var port=new TextBox{Text=prefs.ProxyPort.ToString(),MaxLength=5,Width=68,Height=32,Padding=new(6),Margin=new(0,0,8,0)};
@@ -201,7 +210,8 @@ partial class Shell
                 targets.SelectionChanged+=(_,_)=>{if(active==null&&targets.SelectedIndex>=0){prefs.Scope=(BenchSet)targets.SelectedIndex;Save();}};
                 s.Children.Add(targets);
                 Text(s,L("Only dedicated Edge and Chrome windows are managed. UDP is off. Stop monitoring to edit.","Доступны отдельные окна Edge и Chrome. UDP выключен. Для изменения остановите мониторинг."),13,Soft);
-                s=Card(p);
+                break;
+            case 4:
                 Text(s, "Язык   /   Language", 16, Ink, true);
                 var lang = Stack(s, true);
                 foreach (var (id, name) in new[] { ("auto", "Windows"), ("ru", "Русский"), ("en", "English") })
@@ -211,6 +221,10 @@ partial class Shell
                 foreach (var (id, name) in new[] { (0, "Windows"), (1, L("Light", "Светлая")), (2, L("Dark", "Тёмная")) })
                     Button(themes, name, () => { prefs.Theme = id; Save(); Theme(); Draw(); }, prefs.Theme == id);
                 s = Card(p);
+                Text(s,L("Animation intensity","Интенсивность анимации"),16,Ink,true);
+                var levels=Stack(s,true);
+                foreach(var (level,label) in new[]{(1,L("Subtle","Умеренная")),(2,L("Full","Полная"))})
+                    Button(levels,label,()=>{prefs.Motion=level;Save();Draw();},prefs.Motion==level).IsEnabled=!prefs.Still;
                 void Option(string name, bool value, Action<bool> apply)
                 {
                     var ck = new CheckBox { Content = name, IsChecked = value, Foreground = Ink, FontSize = 15, Margin = new(0, 9, 0, 9) };
@@ -219,7 +233,7 @@ partial class Shell
                 Option(L("Opaque background", "Непрозрачный фон"), prefs.Opaque, v => { prefs.Opaque=v; Theme(); });
                 Option(L("Reduce motion", "Уменьшить движение"), prefs.Still, v => prefs.Still = v);
                 Option(L("Minimize to tray", "Сворачивать в трей"), prefs.Tray, v => prefs.Tray = v);
-                const string startupName = "FlowDPI-100";
+                const string startupName = "FlowDPI-Living-Preview";
                 string command = "\"" + Environment.ProcessPath + "\"";
                 Option(L("Launch at Windows sign-in", "Запускать при входе в Windows"), string.Equals(Registry.GetValue("HKEY_CURRENT_USER\\" + Startup, startupName, null) as string, command, StringComparison.OrdinalIgnoreCase), v =>
                 {
@@ -230,7 +244,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "1.0.0 Portable");
+                Row(s, L("Current version", "Версия"), "1.1.0 Living Preview");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if(string.IsNullOrEmpty(UpdateManifest.Pin))
                     Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
@@ -248,7 +262,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    1.0.0 Portable", 23, Accent, true);
+                Text(s, "FlowDPI    1.1.0 Living Preview", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -307,7 +321,7 @@ partial class Shell
     internal void OpenKit(){
         kitSession=true;
         if(!trial.Discover(KitConsole.Archive))throw new EngineException(trial.PackageFault);
-        page=4;
+        page=8;
     }
 #endif
     bool kitSession=false;

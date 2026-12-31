@@ -22,14 +22,14 @@ class Program
             if (args.FirstOrDefault() == "--worker") return (int)Fault.Quarantined;
 #if FLOW_TESTS
             if (args.FirstOrDefault() == "--test") return Tests.Run(args).GetAwaiter().GetResult();
-            if(args.Length!=2||args[0] is not ("--bench" or "--smoke"))return 2;
-            Lab.Start().GetAwaiter().GetResult();
+            if(args.Length!=2||args[0] is not ("--bench" or "--smoke" or "--gallery"))return 2;
+            if(args[0]!="--gallery")Lab.Start().GetAwaiter().GetResult();
 #endif
             using var unique = new Mutex(true, @"Local\FlowDPI.StepErrrr", out bool owner);
             if (!owner) return 1;
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-100");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-Living-Preview");
 #if FLOW_TESTS
-            if (args.Length == 2 && (args[0] is "--smoke" or "--bench")) dir = Path.GetFullPath(args[1]);
+            if (args.Length == 2 && (args[0] is "--smoke" or "--bench" or "--gallery")) dir = Path.GetFullPath(args[1]);
 #endif
             Directory.CreateDirectory(dir);
             HealthTiming.FilePath=Path.Combine(dir,"health.log");
@@ -50,11 +50,11 @@ class Program
             if(args is ["--kit-app"])shell.OpenKit();
 #endif
 #if FLOW_TESTS
-            if (args.Length == 2 && (args[0] is "--smoke" or "--bench")) shell.ContentRendered += (_, _) => {if(args[0]=="--bench")shell.Bench();else shell.Smoke(dir);};
+            if (args.Length == 2 && (args[0] is "--smoke" or "--bench" or "--gallery")) shell.ContentRendered += (_, _) => {if(args[0]=="--bench")shell.Bench();else if(args[0]=="--gallery")shell.Gallery(dir);else shell.Smoke(dir);};
 #endif
             int result = app.Run(shell);
 #if FLOW_TESTS
-            Lab.Stop().GetAwaiter().GetResult();
+            if(args[0]!="--gallery")Lab.Stop().GetAwaiter().GetResult();
 #endif
             return result;
         }

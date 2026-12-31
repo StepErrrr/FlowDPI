@@ -75,7 +75,7 @@ partial class Shell : Window
         AltState.Error=>L("Error","Ошибка"),
         _=>L("Stopped","Остановлен")
     };
-    string[] Pages => ["FlowDPI", L("Diagnostics", "Диагностика"), L("Networks", "Сети"), L("History", "История"), L("Settings", "Настройки"), L("Updates", "Обновления"), L("About", "О программе"),L("Applications","Приложения")];
+    string[] Pages => ["FlowDPI", L("Diagnostics", "Диагностика"), L("Networks", "Сети"), L("History", "История"), L("Settings", "Настройки"), L("Updates", "Обновления"), L("About", "О программе"),L("Applications","Приложения"),L("Engines","Движки")];
     string State => trialRunning&&trial.State is AltState.AwaitingUac or AltState.Stopping ? AltStatus :
         new[] { L("Disconnected", "Отключено"), L("Diagnosing", "Диагностика"), L("Checking access", "Проверка доступа"), L("Access verified", "Доступ проверен"), L("Recovering", "Восстановление"), L("Limited connectivity", "Доступ ограничен"), L("Error", "Ошибка"), L("Initializing", "Инициализация"), L("Stopping", "Остановка"), L("Direct access", "Прямой доступ") }[(int)phase];
     string ActionName => active!=null?L("Disconnect","Отключить"):prefs.Smart?L("Connect","Подключить"):prefs.LaunchTarget is {} target?
@@ -88,15 +88,15 @@ partial class Shell : Window
     }
     bool mica;
     static bool Contrast=>SystemParameters.HighContrast;
-    ControlTemplate? buttonTemplate,powerTemplate;
+    ControlTemplate? buttonTemplate;
     static LinearGradientBrush Blend(SolidColorBrush a,SolidColorBrush b,double angle=65){
         var brush=new LinearGradientBrush(a.Color,b.Color,angle);brush.Freeze();return brush;
     }
     Brush Ink => Contrast?SystemColors.WindowTextBrush:dark ? B("F2F6FF") : B("122747");
-    Brush Soft => Contrast?SystemColors.WindowTextBrush:dark ? B("B8C6DA") : B("455C78");
-    Brush Accent => Contrast?SystemColors.HotTrackBrush:dark ? B("94C5FF") : B("1857BA");
-    Brush Glass => Contrast?SystemColors.WindowBrush:!mica?(dark?B("202937"):B("FFFFFF")):
-        dark?B("B4212D41"):B("CAFFFFFF");
+    Brush Soft => Contrast?SystemColors.WindowTextBrush:dark ? B("A3B5D0") : B("455C78");
+    Brush Accent => Contrast?SystemColors.HotTrackBrush:dark ? B("60EBFD") : B("1857BA");
+    Brush Glass => Contrast?SystemColors.WindowBrush:!mica?(dark?B("101C30"):B("FFFFFF")):
+        dark?B("A3132239"):B("CAFFFFFF");
     static Thickness Gap(double n) => new(n);
     static StackPanel Stack(Panel parent, bool row = false)
     {
@@ -124,11 +124,11 @@ partial class Shell : Window
         p.Children.Add(new Border
         {
             Background = Glass,
-            CornerRadius = new(21),
+            CornerRadius = new(17),
             Padding = Gap(pad),
             Margin = new(0, 6, 0, 6),
             Child = s,
-            BorderBrush = Contrast?SystemColors.WindowTextBrush:dark?B("354E678B"):B("BAC9DAED"),
+            BorderBrush = Contrast?SystemColors.WindowTextBrush:dark?B("586083B3"):B("BAC9DAED"),
             BorderThickness = Gap(1)
         });
         return s;
@@ -139,7 +139,7 @@ partial class Shell : Window
         {
             Content = title,
             Foreground = selected ? Contrast?SystemColors.HighlightTextBrush:Brushes.White : Ink,
-            Background = selected ? Contrast?SystemColors.HighlightBrush:Blend(B("2666D6"),B("1552BA")) : Glass,
+            Background = selected ? Contrast?SystemColors.HighlightBrush:Blend(B("106491"),B("33469B")) : Glass,
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Padding = new(15, 10, 15, 10),
@@ -161,6 +161,12 @@ partial class Shell : Window
               </ControlTemplate.Triggers>
             </ControlTemplate>
             """);
+        System.Windows.Media.Effects.Effect? normal=null;
+        b.MouseEnter+=(_,_)=>{
+            normal=b.Effect;
+            if(Motion==2)b.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=14,ShadowDepth=0,Color=B("43D4FB").Color,Opacity=.38};
+        };
+        b.MouseLeave+=(_,_)=>b.Effect=normal;
         b.Click += (_, _) => click(); p.Children.Add(b); return b;
     }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(nint hwnd, int key, ref int value, int size);
@@ -205,7 +211,9 @@ partial class Shell : Window
         });
         UseLayoutRounding=true;SnapsToDevicePixels=true;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
-        Width = 904; Height = 816; MinWidth = 740; MinHeight = 590; Title = "FlowDPI";
+        Width = Math.Min(1136,SystemParameters.WorkArea.Width); Height = Math.Min(852,SystemParameters.WorkArea.Height); MinWidth = 800; MinHeight = 575; Title = "FlowDPI   ·   Living Network";
+        meter.Tick+=(_,_)=>TickMeter();
+        Closed+=(_,_)=>meter.Stop();
         FontFamily = new("Segoe UI Variable, Segoe UI"); WindowStartupLocation = WindowStartupLocation.CenterScreen;
         tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         brandIcon=Imaging.CreateBitmapSourceFromHIcon(tray.Icon!.Handle,Int32Rect.Empty,BitmapSizeOptions.FromWidthAndHeight(40,40));
@@ -458,7 +466,12 @@ partial class Shell : Window
             for (int i = 0; i < labels.Length; i++) current.Items[i].Text = labels[i];
             return;
         }
-        var menu = new F.ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=false};
+        var menu = new F.ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=false,ShowItemToolTips=false};
+        menu.Opening+=(_,_)=>{
+            menu.Renderer=Contrast?new F.ToolStripSystemRenderer():new TraySkin(dark);
+            foreach(F.ToolStripItem entry in menu.Items)entry.Padding=new F.Padding(10,4,10,4);
+            menu.Items[0].Text="FlowDPI   ·   "+State;
+        };
         menu.Items.Add(State).Enabled = false;
         menu.Items.Add(L("Open", "Открыть"), null, (_, _) => Open());
         menu.Items.Add(ActionName, null, (_, _) => Toggle());
@@ -466,34 +479,43 @@ partial class Shell : Window
         menu.Items.Add(L("Exit", "Выход"), null, (_, _) => Close());
         tray.ContextMenuStrip = menu;
     }
-    UIElement? animated;
     void Draw()
     {
         if(!initialized||closing)return;
-        animated?.BeginAnimation(OpacityProperty, null); animated = null;
+        BeginView();
         if(tray.Visible)Menu();
         if (!IsVisible && IsLoaded || WindowState == WindowState.Minimized) { Content = null; return; }
-        var root = new Grid { Background = Contrast?SystemColors.WindowBrush:!mica?Background:
-            dark?Blend(B("97192743"),B("A6131A2C")):Blend(B("BDE7F2FF"),B("A6F4F2FF")) };
-        Content = root;
-        root.ColumnDefinitions.Add(new() { Width = new(196) });
-        root.ColumnDefinitions.Add(new());
-        var nav = Stack(root); nav.Margin = new(17, 24, 0, 0);
-        var brand = Stack(nav, true); brand.Margin = new(7, 0, 0, 35);
-        brand.Children.Add(new Image { Source = brandIcon, Width = 34, Margin = new(0, 0, 10, 0) });
-        Text(brand, "FlowDPI", 22, Ink, true);
+        var root=new Grid{Background=Contrast?SystemColors.WindowBrush:dark?
+            Blend(B(mica?"EF061424":"061424"),B(mica?"FA070A18":"070A18")):Blend(B("E9F7FF"),B("EFF0FE"))};
+        Content=root;
+        root.ColumnDefinitions.Add(new(){Width=new(210)});root.ColumnDefinitions.Add(new());
+        var rail=new Grid{Background=Contrast?SystemColors.WindowBrush:dark?B("C8050E1E"):B("B8FFFFFF")};
+        root.Children.Add(rail);
+        var navHost=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};rail.Children.Add(navHost);
+        var nav=new StackPanel{Margin=new(12,24,7,0)};navHost.Content=nav;
+        var brand=Stack(nav,true);brand.Margin=new(10,0,0,28);
+        brand.Children.Add(new Image{Source=brandIcon,Width=40,Margin=new(0,0,11,0)});
+        var logo=Stack(brand);
+        Text(logo,"FlowDPI",22,Ink,true).Margin=Gap(0);
+        Text(logo,"S T E P E R R R R",10,Accent,true);
         if(ActualHeight>684){
-            var build=Text(root,"1.0.0  ·  Portable",11,Soft,true);
-            build.VerticalAlignment=VerticalAlignment.Bottom;build.Margin=new(29,0,0,24);
+            navHost.Margin=new(0,0,0,78);
+            var build=Stack(rail);build.VerticalAlignment=VerticalAlignment.Bottom; build.Margin=new(24,0,0,20);
+            Text(build,"LIVING NETWORK",11,Accent,true);
+            Text(build,"1.1.0   /   PREVIEW",11,Soft);
         }
-        string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D"];
-        foreach(int i in new[]{0,7,1,2,3,4,5,6})
+        string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D","\uE950"];
+        foreach(int i in new[]{0,2,8,7,1,3,4,5,6})
         {
             int ix = i;
             var label = i == 0 ? L("Home", "Главная") : Pages[i];
             var b = Button(nav, label, () => { page = ix; Draw(); }, i == page);
             b.HorizontalContentAlignment = HorizontalAlignment.Left;
-            if(i!=page&&!Contrast)b.Background=Brushes.Transparent;
+            if(!Contrast){
+                b.Background=i==page?Blend(B(dark?"3634DFFA":"303799FF"),B("101692FA"),0):Brushes.Transparent;
+                b.Foreground=i==page?Accent:Soft;
+            }
+            b.Padding=new(14,8,8,8);
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             var icon = Text(line, icons[i], 16, b.Foreground); icon.FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"); icon.Width = 28;
             Text(line, label, 14, b.Foreground, true); b.Content = line;
@@ -503,8 +525,14 @@ partial class Shell : Window
         var sc = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new(20, 22, 28, 20) };
         root.Children.Add(sc); Grid.SetColumn(sc, 1);
         var main = new StackPanel(); sc.Content = main;
-        if (page == 0) Home(main);
-        else { Text(main, Pages[page], 27, Ink, true).Margin = new(0, 0, 0, 14); Advanced(main); }
+        var header=new Grid{Margin=new(2,0,0,10)};main.Children.Add(header);
+        var title=Text(header,page==0?L("Overview","Обзор"):Pages[page],27,Ink,true);
+        var id=Text(header,page==0?L("NETWORK   ","СЕТЬ   ")+NetworkName:"◉    "+State,13,Accent,true);
+        id.HorizontalAlignment=HorizontalAlignment.Right;
+        if(page==0)Home(main);else {Banner(main);Advanced(main);}
+        if(lastPage!=page){Transition(title);foreach(UIElement child in main.Children)
+            if(child is FrameworkElement item&&item!=header)Transition(item);}
+        lastPage=page;StartMeter();
     }
     string Answer(bool? b) => b == null ? "—" : b.Value ? L("Available", "Доступно") : L("Failed", "Сбой");
     string NetworkName => core.Id == "" ? "—" : "#" + core.Id[..6];
@@ -522,56 +550,18 @@ partial class Shell : Window
     }
     string AltHint=>prefs.PreferDirect?L("Direct first, then ALT12 with UAC","Сначала напрямую, затем ALT12 с UAC"):
         L("ALT12 · automatic setup · Windows approval required","ALT12 · автоматическая подготовка · потребуется UAC");
+    bool detailsOpen;
     void Home(Panel p)
     {
         var a = core.Last;
-        var mode=Stack(p,true);
-        var direct=Button(mode,L("Diagnostics","Диагностика"),()=>Choose(false),!prefs.UseProxy&&!prefs.Smart);
-        var smart=Button(mode,L("Smart","Авто"),()=>Choose(false,true),prefs.Smart);
-        smart.IsEnabled=direct.IsEnabled=active==null;
-        smart.ToolTip=AltHint;
-        Button(mode,"⚙",()=>{page=4;Draw();}).ToolTip=Pages[4];
         var modeName=trialRunning&&(!prefs.Smart||kitSession)?L("Flowseal trial","Тест Flowseal"):prefs.Smart?L("Smart","Авто"):prefs.UseProxy?L("Manual SOCKS5","Ручной SOCKS5"):L("Diagnostics","Диагностика");
         var engine=proxy.Healthy()?"ByeDPI":trialRunning||prefs.Smart||trial.Blocked?"ALT12 · "+AltStatus:L("Off","Выключен");
-        Row(p,modeName+" · "+L("Engine","Движок")+" · "+engine,L("Network  ", "Сеть  ") + NetworkName,Accent);
-
-        var hero = Card(p, 17);
-        if(!Contrast&&mica)((Border)hero.Parent).Background=dark?Blend(B("D5293D5A"),B("C41C2539")):Blend(B("F7FFFFFF"),B("C7E0EFFF"));
-        var stage = new Grid { Height = prefs.UseProxy?130:156 }; hero.Children.Add(stage);
-        var hue = phase switch{
-            Phase.Direct or Phase.Online=>"008473", Phase.Recover or Phase.Limited=>"A45A14",
-            Phase.Error=>"BA374C",_=>"2968DB"
-        };
-        foreach (int n in prefs.UseProxy?new[]{130,114,100}:new[] { 156, 136, 116 })
-        {
-            stage.Children.Add(new Border { Width = n, Height = n, CornerRadius = new(n / 2), Background = Contrast?Brushes.Transparent:B("0F" + hue), BorderBrush = Contrast?SystemColors.WindowTextBrush:B("36" + hue), BorderThickness = Gap(1) });
-        }
-        var power = Button(stage, "\uE7E8", () => Toggle());
-        power.Width=power.Height=prefs.UseProxy?88:100; power.Margin=Gap(0);
-        power.FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets");power.FontSize=40;
-        power.Foreground=Contrast?SystemColors.HighlightTextBrush:Brushes.White;
-        power.Background=Contrast?SystemColors.HighlightBrush:Blend(B(hue),B(hue switch{
-            "008473"=>"005D56","A45A14"=>"79400F","BA374C"=>"85253B",_=>"1745B0"}),78);
-        power.Template = powerTemplate ??= (ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
-          <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
-            <Border Name="ring" CornerRadius="65" BorderThickness="2" BorderBrush="#9FFFFFFF" Background="{TemplateBinding Background}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ring" Property="Opacity" Value=".86"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="ring" Property="Opacity" Value=".65"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-          """);
-        power.ToolTip = ActionName; AutomationProperties.SetName(power, ActionName);
-        if (!Contrast&&!prefs.Still&&SystemParameters.ClientAreaAnimation&&IsVisible&&phase is Phase.Analyze or Phase.Recover or Phase.Test or Phase.Initializing)
-        {
-            var pulse=new DoubleAnimation(.25,1,TimeSpan.FromMilliseconds(850)){AutoReverse=true,RepeatBehavior=new RepeatBehavior(2),FillBehavior=FillBehavior.Stop};
-            animated = stage.Children[0]; animated.BeginAnimation(OpacityProperty, pulse);
-        }
-        Text(hero, State, 25, Ink, true, true); Text(hero, Note, 14, Soft, false, true);
-        var action = Text(hero, ActionName, 15, Accent, true, true); action.Margin = new(0, 10, 0, 0);
-        action.Cursor = System.Windows.Input.Cursors.Hand; action.MouseLeftButtonUp += (_, _) => Toggle();
+        ConsoleView(p,modeName,engine);
+        var more=new Expander{Header=L("Connection details","Подробности подключения"),Foreground=Soft,Margin=new(0,9,0,0),IsExpanded=detailsOpen};
+        p.Children.Add(more);
+        var detail=new StackPanel();more.Content=detail;
+        more.Expanded+=(_,_)=>{detailsOpen=true;Transition(detail);};more.Collapsed+=(_,_)=>detailsOpen=false;
+        p=detail;
         var info = Card(p,14);
         if(prefs.UseProxy||prefs.Smart||trialRunning){
             var profile=core.Current==Plan.Direct?(active==null?"—":L("Direct","Напрямую")):core.Current.Profile;

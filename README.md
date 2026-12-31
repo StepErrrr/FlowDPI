@@ -1,5 +1,5 @@
-<p align="center">
-  <img src="docs/brand/flowdpi.svg" width="100%" alt="FlowDPI · Windows x64 Portable · StepErrrr">
+<p align="center"><strong>FlowDPI 1.1.0 · Living Network Preview</strong><br>
+Separate test build. Extract into a fresh folder and run START.cmd. Select a mode under Engines. Settings are stored in %LOCALAPPDATA%\StepErrrr\FlowDPI-Living-Preview. Stable release links below refer to 1.0.0.
 </p>
 
 <p align="center">

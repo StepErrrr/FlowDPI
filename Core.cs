@@ -265,7 +265,8 @@ class Memory
     public string Salt { get; set; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public List<Observation> Log { get; set; } = [];
     public string Language { get; set; } = "auto";
-    public int Theme { get; set; }
+    public int Theme { get; set; } = 2;
+    public int Motion { get; set; } = 2;
     public BenchSet Scope{get;set;}
     public List<Reading> Readings{get;set;}=[];
     public List<ClientProfile> Clients{get;set;}=[];
