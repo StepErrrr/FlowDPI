@@ -569,14 +569,20 @@ class Tests
             Console.WriteLine("PASS previous SQLite copy, reload and original digest");
             return 0;
         }
+        if(args.Contains("--official-version")){
+            var release=await Shell.Lookup(default);
+            if(release.verified!=null||UpdateManifest.Pins().Length!=0)throw new Exception();
+            Console.WriteLine($"PASS GitHub read only: running {UpdateManifest.Display}, latest {release.version}, changelog characters {release.notes.Length}, no automatic installation");
+            return 0;
+        }
         if(args.Contains("--updates")){
             using var rsa=RSA.Create(3072);
             var testPin=Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo());
-            var v=new Version(1,0,0);
-            var bytes=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="stable",platform="win-x64",version="1.0.0",installer="FlowDPI-1.0.0-x64.exe",sha256=new string('a',64)});
+            var v=new Version(1,2,0);
+            var bytes=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="stable",platform="win-x64",version="1.2.0",installer="FlowDPI-1.2.0-x64.exe",sha256=new string('a',64)});
             var sig=rsa.SignData(bytes,HashAlgorithmName.SHA256,RSASignaturePadding.Pss);
             var package=UpdateManifest.Verify(bytes,sig,testPin,v);
-            if(!package.Asset.AbsolutePath.EndsWith("/v1.0.0/FlowDPI-1.0.0-x64.exe"))return 30;
+            if(!package.Asset.AbsolutePath.EndsWith("/v1.2.0/FlowDPI-1.2.0-x64.exe"))return 30;
             Console.WriteLine("PASS signed manifest fixture");
             void Reject(Version ver){
                 try{UpdateManifest.Verify(bytes,sig,testPin,ver);throw new Exception("accepted invalid manifest");}
@@ -595,6 +601,34 @@ class Tests
             Console.WriteLine("PASS signed duplicate field rejected");
             string target=Path.GetTempFileName();
             try{
+                byte[] Offer(int days)=>JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="stable",platform="win-x64",version="1.2.0",
+                    installer="FlowDPI-1.2.0-x64.exe",sha256=Convert.ToHexStringLower(SHA256.HashData(bytes)),changelog="signed notes",expiresUtc=DateTimeOffset.UtcNow.AddDays(days)});
+                UpdateManifest.Offer CheckOffer(byte[] b,string[] pins)=>UpdateManifest.Authenticate(b,rsa.SignData(b,HashAlgorithmName.SHA256,RSASignaturePadding.Pss),pins,v);
+                using var old=RSA.Create(3072);
+                var other=Convert.ToBase64String(old.ExportSubjectPublicKeyInfo());
+                var offer=CheckOffer(Offer(1),[other,testPin]);
+                if(offer.Notes!="signed notes"||UpdateManifest.Newer(new(1,0,0)))throw new Exception();
+                foreach(var mode in new[]{"expired","missing","revoked"}){
+                    try{CheckOffer(Offer(mode=="expired"?-1:1),mode=="missing"?[]:mode=="revoked"?[other]:[testPin]);throw new Exception();}
+                    catch(InvalidDataException){}
+                    Console.WriteLine("PASS reject "+mode);
+                }
+                Console.WriteLine("PASS rotation and signed notes");
+                if(UpdateManifest.AboveInstalled(v,"1.2.0.65535")||UpdateManifest.AboveInstalled(v,"1.3.0.1")||
+                    UpdateManifest.AboveInstalled(v,"corrupt")||!UpdateManifest.AboveInstalled(v,"1.1.0.1"))return 77;
+                Console.WriteLine("PASS installed version floor");
+                var stage=target+".stage";
+                foreach(var mode in new[]{"truncated","hash","cancel","success"}){
+                    try{
+                        await UpdateManifest.Stage(new MemoryStream(bytes),bytes.Length+(mode=="truncated"?1:0),stage,
+                            mode=="hash"?"bad":offer.Hash,new Progress<int>(),new CancellationToken(mode=="cancel"));
+                        if(mode!="success"||!File.ReadAllBytes(stage).SequenceEqual(bytes))throw new Exception();
+                        File.Delete(stage);
+                    }catch(InvalidDataException) when(mode is "truncated" or "hash"){}
+                    catch(OperationCanceledException) when(mode=="cancel"){}
+                    if(File.Exists(stage)||Directory.EnumerateFiles(Path.GetDirectoryName(target)!,Path.GetFileName(stage)+".*.part").Any())throw new Exception();
+                    Console.WriteLine("PASS stage "+mode);
+                }
                 File.WriteAllText(target,"prior");
                 var goodDigest="sha256:"+Convert.ToHexStringLower(SHA256.HashData(bytes));
                 try{await UpdateManifest.SaveVerified(target,bytes,goodDigest);return 32;}

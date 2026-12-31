@@ -7,13 +7,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ApplicationIcon>Flow.ico</ApplicationIcon>
-    <Version>1.1.0-living.1</Version>
+    <Version>1.1.0-smart.1</Version>
     <DefineConstants>$(DefineConstants);NATIVE_KIT;YT_ALT12</DefineConstants>
     <DebugType>none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>StepErrrr</Authors>
     <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <ItemGroup><EmbeddedResource Include="UpdateKeys/*.spki"/></ItemGroup>
   <ItemGroup><None Update="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
   <ItemGroup>
     <None Update="engine/ciadpi.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>

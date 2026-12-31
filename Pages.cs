@@ -6,9 +6,6 @@ namespace Flow;
 partial class Shell
 {
     const string Startup = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    string update = "", notes = "";
-    Uri? asset;
-    string? digest;
     void Advanced(StackPanel p)
     {
         if(page==7){ManageApps(p);return;}
@@ -244,25 +241,10 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "1.1.0 Living Preview");
-                Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
-                if(string.IsNullOrEmpty(UpdateManifest.Pin))
-                    Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
-                else if (update != "busy") Button(s, L("Check for updates", "Проверить обновления"), () => Update(false), true);
-                Text(s, update switch
-                {
-                    "busy" => L("Please wait…", "Подождите…"),
-                    "current" => L("Up to date", "Установлена последняя версия"),
-                    "new" => L("New release", "Новая версия"),
-                    "saved" => L("Verified and saved. Run manually to install.", "Файл проверен и сохранён. Запустите его вручную."),
-                    "error" => L("Release unavailable or verification failed.", "Релиз недоступен или проверка не пройдена."),
-                    _ => ""
-                });
-                if (update == "new" && asset != null) Button(s, L("Save verified installer", "Сохранить проверенный установщик"), () => Update(true));
-                Text(s, notes, 14, Soft);
+                UpdatesPanel(s);
                 break;
             default:
-                Text(s, "FlowDPI    1.1.0 Living Preview", 23, Accent, true);
+                Text(s, "FlowDPI    "+UpdateManifest.Display, 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -475,41 +457,5 @@ partial class Shell
             _ => L("Unconfirmed", "Не подтверждён")
         });
     }
-    async void Update(bool download)
-    {
-        if(string.IsNullOrEmpty(UpdateManifest.Pin))return;
-        update = "busy"; Draw();
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 150_000_000 };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FlowDPI/1.0.0");
-            if (!download)
-            {
-                asset = null; notes = "";
-                using var j = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/StepErrrr/FlowDPI/releases/latest"));
-                var root = j.RootElement;
-                var v = Version.Parse(root.GetProperty("tag_name").GetString()!.TrimStart('v'));
-                update = v > UpdateManifest.Current ? "new" : "current";
-                if (update == "new")
-                {
-                    string url=$"https://github.com/StepErrrr/FlowDPI/releases/download/v{v}/FlowDPI-{v}-win-x64.json";
-                    using var metadata=new HttpClient{Timeout=TimeSpan.FromSeconds(15),MaxResponseContentBufferSize=16384};
-                    var manifest=await metadata.GetByteArrayAsync(url);
-                    var signature=await metadata.GetByteArrayAsync(url+".sig");
-                    (asset,digest)=UpdateManifest.Verify(manifest,signature,UpdateManifest.Pin,v);
-                    notes=v.ToString();
-                }
-            }
-            else
-            {
-                var dialog = new SaveFileDialog { FileName = "FlowDPI-Setup-x64.exe", Filter = "Windows (*.exe)|*.exe" };
-                if (dialog.ShowDialog() != true) { update = "new"; return; }
-                var bytes = await http.GetByteArrayAsync(asset);
-                await UpdateManifest.SaveVerified(dialog.FileName,bytes,digest);
-                update = "saved";
-            }
-        }
-        catch { update = "error"; notes = ""; }
-        finally { if (!closing) Draw(); }
-    }
+
 }

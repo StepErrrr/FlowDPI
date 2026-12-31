@@ -163,7 +163,7 @@ partial class Shell
             2=>(L("Network activity","Активность сети"),L("Local network","Локальная сеть")+"   "+NetworkName),
             3=>(L("Session log","Журнал сеансов"),L("Measurements and recovery attempts","Замеры и попытки восстановления")),
             4=>(L("Personalization","Персонализация"),L("Interface and startup preferences","Интерфейс и параметры запуска")),
-            5=>(L("Portable edition","Портативная версия"),"1.1.0   /   Living Network Preview"),
+            5=>(L("Portable edition","Портативная версия"),UpdateManifest.Display),
             6=>("StepErrrr",L("Project and component credits","Проект и его компоненты")),
             7=>(L("Browser sessions","Сеансы браузеров"),L("Application profiles and routing","Профили приложений и маршрутизация")),
             _=>(L("Connection mode","Режим подключения"),prefs.Smart?L("Automatic   /   ALT12","Авто   /   ALT12"):prefs.UseProxy?"ByeDPI   /   SOCKS5":L("Diagnostics","Диагностика"))

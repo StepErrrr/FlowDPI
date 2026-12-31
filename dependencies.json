@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "product": "FlowDPI-1.1.0-living.1",
+  "product": "FlowDPI-1.1.0-smart.1",
   "platform": "win-x64",
   "runtime": {
     "name": ".NET Desktop",

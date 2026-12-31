@@ -1,5 +1,5 @@
-<p align="center"><strong>FlowDPI 1.1.0 · Living Network Preview</strong><br>
-Отдельная тестовая сборка. Распакуйте в новую папку и запустите START.cmd. Выбор режима находится в разделе «Движки». Профиль хранится в %LOCALAPPDATA%\StepErrrr\FlowDPI-Living-Preview. Ссылки на стабильную версию ниже относятся к 1.0.0.
+<p align="center"><strong>FlowDPI 1.1.0 · Smart Install Dev</strong><br>
+Основной пакет — установщик EXE для текущего пользователя. Portable доступен отдельно. См. INSTALL.md. Подписанные обновления заблокированы до добавления ключа. Ссылки ниже относятся к стабильной 1.0.0.
 </p>
 
 <p align="center">

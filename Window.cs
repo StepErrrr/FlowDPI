@@ -213,7 +213,7 @@ partial class Shell : Window
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
         Width = Math.Min(1136,SystemParameters.WorkArea.Width); Height = Math.Min(852,SystemParameters.WorkArea.Height); MinWidth = 800; MinHeight = 575; Title = "FlowDPI   ·   Living Network";
         meter.Tick+=(_,_)=>TickMeter();
-        Closed+=(_,_)=>meter.Stop();
+        Closed+=(_,_)=>{meter.Stop();updateCancel?.Cancel();if(PendingInstall==null)DiscardStage();};
         FontFamily = new("Segoe UI Variable, Segoe UI"); WindowStartupLocation = WindowStartupLocation.CenterScreen;
         tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         brandIcon=Imaging.CreateBitmapSourceFromHIcon(tray.Icon!.Handle,Int32Rect.Empty,BitmapSizeOptions.FromWidthAndHeight(40,40));
@@ -502,7 +502,7 @@ partial class Shell : Window
             navHost.Margin=new(0,0,0,78);
             var build=Stack(rail);build.VerticalAlignment=VerticalAlignment.Bottom; build.Margin=new(24,0,0,20);
             Text(build,"LIVING NETWORK",11,Accent,true);
-            Text(build,"1.1.0   /   PREVIEW",11,Soft);
+            Text(build,"1.1.0   /   SMART DEV",11,Soft);
         }
         string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D","\uE950"];
         foreach(int i in new[]{0,2,8,7,1,3,4,5,6})

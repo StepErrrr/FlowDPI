@@ -1,6 +1,15 @@
 #requires -Version 7.4
 param([Parameter(Mandatory)][string]$NewDirectory)
 $ErrorActionPreference='Stop'
+foreach($key in (Get-ChildItem "$PSScriptRoot/UpdateKeys/*.spki" -File -ErrorAction SilentlyContinue)){
+    $rsa=[Security.Cryptography.RSA]::Create()
+    try{
+        $data=[IO.File]::ReadAllBytes($key.FullName)
+        $read=0
+        $rsa.ImportSubjectPublicKeyInfo($data,[ref]$read)
+        if($read -ne $data.Length -or $rsa.KeySize -lt 3072){throw 'Invalid public key'}
+    }finally{$rsa.Dispose()}
+}
 $dir=(New-Item $NewDirectory -ItemType Directory).FullName
 $app=Join-Path $dir 'FlowDPI'
 $m=Get-Content "$PSScriptRoot/dependencies.json" -Raw|ConvertFrom-Json

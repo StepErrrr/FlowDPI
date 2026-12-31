@@ -56,6 +56,11 @@ class Program
 #if FLOW_TESTS
             if(args[0]!="--gallery")Lab.Stop().GetAwaiter().GetResult();
 #endif
+            if(result==0&&shell.PendingInstall!=null){
+                unique.ReleaseMutex();
+                unique.Dispose();
+                return shell.InstallPending();
+            }
             return result;
         }
         catch (Exception e)
