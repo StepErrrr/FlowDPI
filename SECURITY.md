@@ -11,6 +11,8 @@ Importing an archive does not authorize loading a driver. The ALT12 session requ
 
 Импорт не означает согласия на загрузку драйвера. Запуск ALT12 требует отдельного подтверждения. У внешних компонентов собственные условия использования. Используйте их только в сетях, где у вас есть разрешение.
 
-Report security problems privately to StepErrrr. Use GitHub's private security reporting option if enabled. Do not post exploit details, credentials, tokens, databases or identifying logs in public issues. No public reporting channel has yet been confirmed for this preview.
+## Private reports / Закрытые сообщения
 
-Сообщайте об уязвимостях StepErrrr приватно. Если доступна закрытая форма GitHub, используйте её. Не публикуйте детали эксплуатации, пароли, токены, базы или журналы с персональными данными. Для этой сборки канал приёма сообщений ещё не подтверждён.
+Email StepErrrr at [step.errrr.contact@proton.me](mailto:step.errrr.contact@proton.me) with the subject **FlowDPI Security**. Include the affected version, Windows version, impact and minimal steps to reproduce. Do not post details publicly or attach credentials, tokens, databases, private keys or unredacted logs. This mailbox is also used for general inquiries. No response deadline is guaranteed.
+
+Об уязвимости сообщите StepErrrr на [step.errrr.contact@proton.me](mailto:step.errrr.contact@proton.me) с темой **FlowDPI Security**. Укажите версию программы и Windows, последствия и минимальные шаги воспроизведения. Не публикуйте детали и не отправляйте пароли, токены, базы, закрытые ключи или журналы с личными данными. Срок ответа не гарантируется.

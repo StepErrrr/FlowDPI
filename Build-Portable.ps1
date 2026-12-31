@@ -7,7 +7,7 @@ $m=Get-Content "$PSScriptRoot/dependencies.json" -Raw|ConvertFrom-Json
 if((Get-FileHash "$PSScriptRoot/engine/ciadpi.exe").Hash -cne $m.byeDpi.sha256){throw 'Unexpected ByeDPI digest'}
 dotnet publish "$PSScriptRoot/FlowDPI.csproj" -c Release -r win-x64 --self-contained -p:RuntimeFrameworkVersion=$($m.runtime.version) -o $app
 if($LASTEXITCODE){throw 'Publish failed'}
-foreach($doc in 'README.md','README-RU.md','COPYRIGHT','LICENSE','SECURITY.md','THIRD_PARTY_NOTICES.md'){
+foreach($doc in 'README.md','README-RU.md','COPYRIGHT','LICENSE','SECURITY.md','THIRD_PARTY_NOTICES.md','LICENSE-RU.md','COMMERCIAL.md','TRADEMARK.md','CONTRIBUTING.md','INSTALL.md','TROUBLESHOOTING.md'){
     Copy-Item "$PSScriptRoot/$doc" $app
 }
 Copy-Item "$PSScriptRoot/licenses" $app -Recurse

@@ -20,3 +20,7 @@ The following binaries are not distributed in these packages. Their notices are 
 - [Cygwin](https://cygwin.com/licensing.html), LGPLv3+ for applicable library code with a linking exception. See licenses/Cygwin-CYGWIN_LICENSE.txt, Cygwin-COPYING.txt and Cygwin-COPYING.LIB.txt. No assertion is made that the external DLLs can be redistributed using only these reference notices.
 
 Windows provides winsqlite3.dll and system APIs. No Windows system SQLite DLL, Chrome, Edge, Discord client, video content or installer is included. Product names identify compatibility and do not imply affiliation.
+
+## Licensing inquiries / Вопросы о лицензиях
+
+[StepErrrr](mailto:step.errrr.contact@proton.me) can receive questions about this package. The author cannot grant rights beyond those provided by third-party rights holders. По вопросам состава поставки пишите на step.errrr.contact@proton.me. Условия сторонних правообладателей сохраняют силу.

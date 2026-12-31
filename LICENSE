@@ -1,24 +1,63 @@
-Copyright © 2026 StepErrrr. All rights reserved for the author's original material.
-This is a review copy. The proposed terms below have no effect before explicit approval and inclusion in an authorized release. Third-party rights remain unaffected.
-Все права на собственные материалы автора сохранены. Проект ниже не вступает в силу без явного утверждения и включения в разрешённую редакцию. Права на сторонние компоненты сохраняются.
-FLOWDPI • ЛИЦЕНЗИЯ С ДОСТУПОМ К ИСХОДНОМУ КОДУ • РЕДАКЦИЯ 1.0
-ПРОЕКТ ДЛЯ УТВЕРЖДЕНИЯ АВТОРОМ. НЕ ВСТУПИЛ В СИЛУ. DRAFT ONLY. NO LICENSE GRANTED BY THIS DRAFT.
+FlowDPI — StepErrrr Source Available License
+Revision 1.1 • English edition • Copyright © 2026 StepErrrr
 
-Copyright © 2026 StepErrrr. Все права на собственные материалы сохранены, кроме прямо предоставленных разрешений.
+DRAFT ONLY. NOT IN EFFECT. This document grants no permissions.
+It requires explicit approval by StepErrrr and inclusion of the approved text in the relevant official release before it takes effect. The proposed terms follow.
 
-1. Предмет. Условия применяются только к принадлежащим StepErrrr оригинальным частям FlowDPI, включая программу, исходный код, интерфейс и документацию, поставленным с утверждённой редакцией лицензии. Условия не изменяют права на предыдущие выпуски. Исключительное право не передаётся.
+1. Scope and ownership
 
-2. Личное использование. Физическому лицу предоставляется неисключительное безвозмездное разрешение по всему миру на срок действия исключительного права для личных целей вне профессиональной и коммерческой деятельности. Можно устанавливать и запускать программу на своих устройствах, хранить резервные копии, изучать, собирать и изменять код для себя, включая личное обучение. Передавать другим пользователям ссылку на официальный выпуск разрешено.
+1.1. “Author” means StepErrrr. “Original Materials” means only those parts of FlowDPI in this release for which the Author holds the exclusive rights. They may include source and executable code, text, documentation and interface elements. “Third-Party Materials” means parts for which others hold the rights, including their code within a shared executable. Inclusion in an archive or repository does not by itself establish the Author's rights to a particular item.
 
-3. Отдельное предварительное письменное разрешение правообладателя требуется для работы в интересах организации, работодателя, заказчика или бизнеса, в том числе для внутренних нужд, интеграции в продукты и сервисы, перепродажи, передачи копий и распространения производных сборок, патчей и изменённых исходников, включая бесплатное распространение. Ограничения действуют с оговорками пункта 4.
+1.2. “You” means an individual using the Original Materials. This license transfers no exclusive rights. The Author reserves all rights in the Original Materials except the permissions expressly granted. This license does not transfer your independent additions to the Author. Your rights in your additions do not extend to the Original Materials incorporated in them. Rights previously granted for other releases remain unchanged.
 
-4. Сторонние права. Лицензия не ограничивает обязательные права по закону, права, предоставленные условиями площадки, включая предусмотренные GitHub форки, или самостоятельные права по лицензиям третьих лиц. Сторонние компоненты, включая статически включённые части, сохраняют свои условия. Их разрешённое использование, замена, повторная линковка и обратное проектирование для отладки таких изменений не запрещаются. См. THIRD_PARTY_NOTICES.md и licenses/. Эти разрешения не расширяют лицензию на оригинальные части FlowDPI.
+2. Personal use
 
-5. Авторство и обозначения. Сохраняйте имеющиеся уведомления в разрешённых копиях. Не выдавайте изменённую сборку за официальную и не заявляйте о поддержке автора без его согласия. Допускаются обычное отображение значка и названия при работе и добросовестное упоминание программы. Иные права на логотип и обозначения не предоставляются.
+2.1. The Author grants you nonexclusive, worldwide, royalty-free permission for the duration of the relevant exclusive rights, subject to Section 7. For your own purposes outside professional, commercial and organizational activities, you may install and run the program on your devices, keep backup copies, study, compile and modify the Original Materials, and run your own builds.
 
-6. Ответственность. Программа предоставляется как есть. В пределах, допускаемых законом, автор не гарантирует доступность конкретных сервисов и не отвечает за косвенный ущерб. Неотчуждаемые права потребителей сохраняются.
+2.2. Independent study, personal experiments and sharing links to official releases are permitted. Employment, university enrollment or income from an unrelated activity does not by itself make personal use commercial. What matters is the purpose of the use and on whose behalf you act.
 
-7. Прекращение. Пользователь вправе прекратить использование в любое время. При существенном нарушении автор вправе прекратить предоставленные разрешения письменным уведомлением, если нарушение не устранено в течение 30 дней после получения требования об устранении. После прекращения следует прекратить действия, требующие этих разрешений. Независимые права по пункту 4 сохраняются.
+3. When prior written permission is required
 
-8. Запросы. Для коммерческих разрешений используйте официальный контакт правообладателя, указанный в опубликованной документации. Применимое право определяется в соответствии с обязательными нормами законодательства. Русская редакция предназначена для утверждения автором.
+3.1. Subject to Section 4, permission under Section 8 is required for any of the following activities involving the Original Materials:
 
+(a) use to perform an employment assignment, serve a client, carry out contract work, engage in professional practice or act on behalf of an organization, including internal operations, even if no separate fee is charged for the program;
+
+(b) use to sell, promote or provide goods or services, integrate the materials into a commercial product or service, or generate other business revenue, including through self-employment;
+
+(c) giving copies to others, publishing or distributing source code, executables, modified builds or patches containing Original Materials, even at no charge. This includes unmodified copies and mirrors.
+
+3.2. Using a personal device does not exempt you from these requirements. Deployment for a school, charity or other nonprofit institution requires permission. Independent study under Section 2 does not. Section 3 does not restrict distribution of independently created materials that contain no Original Materials and for which the law does not require the Author's permission.
+
+4. Third-Party Materials, law and GitHub
+
+4.1. Third-Party Materials remain subject to their own licenses. See THIRD_PARTY_NOTICES.md and the licenses/ directory. Those terms prevail for the relevant parts, including statically linked components. This license does not restrict independently permitted use, distribution, modification, replacement, relinking or reverse engineering to debug changes. All mandatory statutory rights remain intact. The Author grants no additional permissions over materials owned by others.
+
+4.2. Rights independently granted under applicable platform terms remain intact. When a rights holder hosts materials on GitHub, GitHub may store, process and display them to the extent its terms allow. For a public repository, actions within the service permitted by GitHub's terms, including viewing and forking, require no separate permission from the Author. This license does not provide access to a private repository.
+
+4.3. Having a fork does not itself grant additional rights to commercial use, separate distribution of builds through GitHub Releases or hosting copies outside GitHub. Section 3 applies to those activities unless Section 4 recognizes an independent permission. Contributions to the repository are governed by applicable GitHub terms and any separate contributor agreements.
+
+5. Notices and branding
+
+Keep existing copyright, license and liability notices in permitted copies. Do not present a modified build as official or imply the Author's endorsement without consent. Ordinary display of the name and icon during permitted use and good-faith references to the program are allowed. No other rights to the logo or branding are granted.
+
+6. Warranties and liability
+
+The program is provided as is. To the extent permitted by applicable law, the Author does not guarantee availability of particular services and is not liable for indirect damages. Mandatory warranties, non-waivable consumer rights and liability that cannot lawfully be excluded remain intact.
+
+7. Termination and surviving rights
+
+7.1. You may stop using the program at any time. For a material breach, the Author may send you a written notice describing the breach and how to remedy it. You have 30 calendar days to cure the breach, starting on the day after you receive the notice. This period does not authorize continued infringement or breach.
+
+7.2. If the breach remains uncured at the end of that period, the Author may terminate the permissions granted by this license by separate written notice. Termination takes effect when you receive that notice. Timely cure prevents termination based on that demand. Upon termination, stop activities that require those permissions. Reinstatement requires the Author's written consent.
+
+7.3. Termination does not affect independent rights under Section 4, ownership under Section 1, notice and branding obligations for lawfully retained copies, or claims already accrued to either party. Section 6 applies to prior use to the extent permitted by law. Separate written agreements terminate under their own terms.
+
+8. Permission requests, applicable law and languages
+
+8.1. Send permission requests to StepErrrr at step.errrr.contact@proton.me. Do not post confidential information publicly. Identify the applicant and any organization, a reply method, the FlowDPI version, purpose, number of users or devices, duration, modifications, recipients and distribution method, including any charges. Do not send passwords, keys or traffic logs.
+
+8.2. Before starting an activity covered by Section 3, obtain and keep explicit written approval from the Author or the Author's authorized representative. The approval must identify the parties, permitted activities, conditions, duration and any fees or absence of fees. An electronic message is acceptable if it satisfies applicable legal requirements for form and attribution. Silence, receipt of a request, access to the code or acceptance of a contribution does not by itself constitute consent.
+
+8.3. Applicable law and the competent court are determined by the relevant conflict-of-laws and procedural rules. This license selects no specific country or court. The Russian and English texts are proposed as equally authoritative. If they differ, request written clarification from the Author before undertaking the disputed activity. Mandatory law remains applicable.
+
+These are Source Available terms. No claim is made that they meet the Open Source Initiative's definition.

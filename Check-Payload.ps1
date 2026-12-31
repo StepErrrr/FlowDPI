@@ -22,7 +22,7 @@ foreach($pair in $m.runtime.packages.PSObject.Properties){
     }finally{$zip.Dispose()}
 }
 $core=@('FlowDPI.dll','FlowDPI.exe','FlowDPI.runtimeconfig.json','FlowDPI.deps.json')
-$docs=@('README.md','README-RU.md','LICENSE','COPYRIGHT','SECURITY.md','THIRD_PARTY_NOTICES.md','licenses/ByeDPI.txt','licenses/Cygwin-COPYING.LIB.txt','licenses/Cygwin-COPYING.txt','licenses/Cygwin-CYGWIN_LICENSE.txt','licenses/Flowseal-2.0.0.txt','licenses/kavl.txt','licenses/LuaJIT-reference.txt','licenses/MinGW-file-notices.txt','licenses/MinGW-w64.txt','licenses/NET.txt','licenses/THIRD-PARTY-NOTICES.TXT','licenses/WinDivert-2.2.2-A.txt','licenses/WindowsDesktop.txt','licenses/Zapret2-v1.0.7.txt','licenses/Zig.txt')
+$docs=@('README.md','README-RU.md','LICENSE','COPYRIGHT','SECURITY.md','THIRD_PARTY_NOTICES.md','LICENSE-RU.md','COMMERCIAL.md','TRADEMARK.md','CONTRIBUTING.md','INSTALL.md','TROUBLESHOOTING.md','licenses/ByeDPI.txt','licenses/Cygwin-COPYING.LIB.txt','licenses/Cygwin-COPYING.txt','licenses/Cygwin-CYGWIN_LICENSE.txt','licenses/Flowseal-2.0.0.txt','licenses/kavl.txt','licenses/LuaJIT-reference.txt','licenses/MinGW-file-notices.txt','licenses/MinGW-w64.txt','licenses/NET.txt','licenses/THIRD-PARTY-NOTICES.TXT','licenses/WinDivert-2.2.2-A.txt','licenses/WindowsDesktop.txt','licenses/Zapret2-v1.0.7.txt','licenses/Zig.txt')
 foreach($rel in $core+$docs){if(!(Test-Path -LiteralPath "$root/$rel" -PathType Leaf)){throw "Missing $rel"}}
 if(!$DiagnosticOnly -and !(Test-Path "$root/engine/ciadpi.exe" -PathType Leaf)){throw 'Missing proxy'}
 if(!$NativeKit -and !$DiagnosticOnly -and !(Test-Path "$root/trial/Test-Flowseal.ps1" -PathType Leaf)){throw 'Missing trial script'}
