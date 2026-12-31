@@ -21,6 +21,10 @@
   <a href="TROUBLESHOOTING.md">Помощь</a>
 </p>
 
+**[Попробовать Living Network 1.1.0 Preview](https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-living.1)** · Анимированное ядро и график трафика. Распакуйте в отдельную папку.
+
+[![FlowDPI Living Network Preview](docs/brand/living-network.png)](https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-living.1)
+
 ## Первый запуск
 
 **Windows 10 (от версии 1809) или Windows 11 · x64.** Среда .NET уже входит в архив.

@@ -21,6 +21,10 @@
   <a href="TROUBLESHOOTING.md">Troubleshooting</a>
 </p>
 
+**[Try Living Network 1.1.0 Preview](https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-living.1)** · Animated network core and live traffic graph. Extract into a separate folder.
+
+[![FlowDPI Living Network Preview](docs/brand/living-network.png)](https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-living.1)
+
 ## First launch
 
 **Windows 10 (1809 or later) or Windows 11 · x64.** The ZIP includes the .NET runtime.
