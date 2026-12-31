@@ -42,5 +42,5 @@ foreach($item in Get-ChildItem -LiteralPath $root -Force -Recurse){
 }
 $assembly=[Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$root/FlowDPI.dll"))
 if($assembly -match 'UpdatePublicKey|UpdateRoots|RunNative|OwnJob|<Bench>|<Smoke>|Kestrel|\bFake\b'){throw 'Test or legacy launch code present'}
-if((Get-Item "$root/FlowDPI.exe").VersionInfo.ProductVersion -notlike '1.0.0-portable-review.1*'){throw 'Version mismatch'}
+if((Get-Item "$root/FlowDPI.exe").VersionInfo.ProductVersion -notlike '1.0.0-rc.2*'){throw 'Version mismatch'}
 "Verified $count runtime files against signed packages"

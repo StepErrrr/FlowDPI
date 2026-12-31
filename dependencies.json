@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "product": "FlowDPI-1.0.0-portable-review.1",
+  "product": "FlowDPI-1.0.0-rc.2",
   "platform": "win-x64",
   "runtime": {
     "name": ".NET Desktop",

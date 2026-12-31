@@ -216,7 +216,7 @@ partial class Shell
                 Option(L("Opaque background", "Непрозрачный фон"), prefs.Opaque, v => { prefs.Opaque=v; Theme(); });
                 Option(L("Reduce motion", "Уменьшить движение"), prefs.Still, v => prefs.Still = v);
                 Option(L("Minimize to tray", "Сворачивать в трей"), prefs.Tray, v => prefs.Tray = v);
-                const string startupName = "FlowDPI-100-PortableReview";
+                const string startupName = "FlowDPI-100-RC2";
                 string command = "\"" + Environment.ProcessPath + "\"";
                 Option(L("Launch at Windows sign-in", "Запускать при входе в Windows"), string.Equals(Registry.GetValue("HKEY_CURRENT_USER\\" + Startup, startupName, null) as string, command, StringComparison.OrdinalIgnoreCase), v =>
                 {
@@ -227,7 +227,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "1.0.0 Portable Preview");
+                Row(s, L("Current version", "Версия"), "1.0.0 RC2 Portable");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if(string.IsNullOrEmpty(UpdateManifest.Pin))
                     Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
@@ -245,7 +245,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    1.0.0 Portable Preview", 23, Accent, true);
+                Text(s, "FlowDPI    1.0.0 RC2 Portable", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);

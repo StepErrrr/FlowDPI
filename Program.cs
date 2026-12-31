@@ -27,7 +27,7 @@ class Program
 #endif
             using var unique = new Mutex(true, @"Local\FlowDPI.StepErrrr", out bool owner);
             if (!owner) return 1;
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-100-PortableReview");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StepErrrr", "FlowDPI-100-RC2");
 #if FLOW_TESTS
             if (args.Length == 2 && (args[0] is "--smoke" or "--bench")) dir = Path.GetFullPath(args[1]);
 #endif

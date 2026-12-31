@@ -7,7 +7,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ApplicationIcon>Flow.ico</ApplicationIcon>
-    <Version>1.0.0-portable-review.1</Version>
+    <Version>1.0.0-rc.2</Version>
     <DefineConstants>$(DefineConstants);NATIVE_KIT;YT_ALT12</DefineConstants>
     <DebugType>none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

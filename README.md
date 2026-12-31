@@ -1,11 +1,11 @@
-# FlowDPI 1.0.0 Portable Preview
+# FlowDPI 1.0.0 RC2 Portable
 StepErrrr · Windows 10 version 1809 or later / Windows 11 · x64 · [Русский](README-RU.md)
 
 FlowDPI checks direct access to Discord and YouTube, shows each service separately and stores network profiles locally. Portable only. Online updates are disabled.
 
 [Install and recover](INSTALL.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-For review only. The proposed Source Available terms await the author's approval. See LICENSE and COPYRIGHT. This package has no Authenticode publisher signature. Windows may warn or block startup. Do not bypass security warnings.
+The proposed Source Available terms await the author's approval. See LICENSE and COPYRIGHT. This package has no Authenticode publisher signature. Windows may warn or block startup. Do not bypass security warnings.
 
 ## First launch
 
@@ -20,7 +20,7 @@ Discord web access does not verify voice. YouTube metadata does not establish pl
 
 Online updates are disabled. Exit from the tray, save the previous version and back up the entire closed profile directory. Extract each new build into a separate empty folder. Never install over a working copy. To recover, close the new build and use the previous folder with its original database.
 
-Portable still writes local data. This preview uses %LOCALAPPDATA%\StepErrrr\FlowDPI-100-PortableReview. The separate engine archive is shared under %LOCALAPPDATA%\StepErrrr\FlowDPI\engines\Flowseal\2.0.0. Diagnostics contact public services. See SECURITY.md and THIRD_PARTY_NOTICES.md.
+Portable still writes local data. RC2 uses %LOCALAPPDATA%\StepErrrr\FlowDPI-100-RC2. The separate engine archive is shared under %LOCALAPPDATA%\StepErrrr\FlowDPI\engines\Flowseal\2.0.0. Diagnostics contact public services. See SECURITY.md and THIRD_PARTY_NOTICES.md.
 
 ## Terms and contact
 
