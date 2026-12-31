@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/flowdpi.svg" width="100%" alt="FlowDPI · Windows x64 Portable · StepErrrr">
+  <img src="docs/brand/flowdpi.svg" width="100%" alt="FlowDPI · Windows x64 · StepErrrr">
 </p>
 
 <p align="center">
@@ -8,32 +8,33 @@
 
 <h3 align="center">Check YouTube and Discord connectivity in one window</h3>
 <p align="center">
-  Automatic ALT12 setup &nbsp;·&nbsp; Local network profiles &nbsp;·&nbsp; No installation
+  <strong>FlowDPI 1.1.0 · Smart Install Preview</strong><br>
+  Unsigned preview. Installation and rollback have not yet been tested.
 </p>
 
 <p align="center">
-  <a href="https://github.com/StepErrrr/FlowDPI/releases/download/v1.0.0/FlowDPI-1.0.0-win-x64.zip"><img src="docs/brand/en.svg" width="318" alt="Download FlowDPI for Windows x64 (ZIP)"></a>
+  <a href="https://github.com/StepErrrr/FlowDPI/releases/download/v1.1.0-smart.1/FlowDPI-1.1.0-smart.1-x64.exe"><img src="docs/brand/installer.svg" width="510" alt="Download installer · Windows x64 EXE"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/StepErrrr/FlowDPI/releases/tag/v1.0.0">Release v1.0.0</a> &nbsp; · &nbsp;
-  <a href="https://github.com/StepErrrr/FlowDPI/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256</a> &nbsp; · &nbsp;
-  <a href="INSTALL.md">Installation</a> &nbsp; · &nbsp;
-  <a href="TROUBLESHOOTING.md">Troubleshooting</a>
+  <strong><a href="https://github.com/StepErrrr/FlowDPI/releases/download/v1.1.0-smart.1/FlowDPI-1.1.0-smart.1-win-x64.zip">Download Portable ZIP · no installation</a></strong>
+</p>
+<p align="center">
+  <a href="https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-smart.1">Release notes</a> &nbsp; · &nbsp;
+  <a href="https://github.com/StepErrrr/FlowDPI/releases/download/v1.1.0-smart.1/SHA256SUMS.txt">SHA-256</a> &nbsp; · &nbsp;
+  <a href="https://github.com/StepErrrr/FlowDPI/releases/tag/v1.0.0">Stable 1.0.0</a>
 </p>
 
-**[Try Living Network 1.1.0 Preview](https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-living.1)** · Animated network core and live traffic graph. Extract into a separate folder.
-
-[![FlowDPI Living Network Preview](docs/brand/living-network.png)](https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-living.1)
+[![FlowDPI Living Network Preview](docs/brand/living-network.png)](https://github.com/StepErrrr/FlowDPI/releases/tag/v1.1.0-smart.1)
 
 ## First launch
 
-**Windows 10 (1809 or later) or Windows 11 · x64.** The ZIP includes the .NET runtime.
+**Windows 10 (1809 or later) or Windows 11 · x64.** Both packages include the .NET runtime.
 
 > [!IMPORTANT]
 > ALT12 needs a single active Ethernet or Wi-Fi adapter with IPv4 and a direct connection. A VPN, tunnel, proxy or running INCY process blocks startup, even with app exclusions. If you need a VPN for work, use a separate PC for FlowDPI.
 
-1. [Download the Portable ZIP](https://github.com/StepErrrr/FlowDPI/releases/download/v1.0.0/FlowDPI-1.0.0-win-x64.zip), [verify its checksum](INSTALL.md) and extract the entire folder to a new location.
-2. Run `START.cmd` as a regular user. In **Smart** mode, press **Connect**.
+1. Verify the SHA-256 checksum, exit FlowDPI from the tray and back up your profile.
+2. **EXE** — run setup and open FlowDPI from Start. **Portable** — extract to a fresh folder and run `START.cmd`. In **Smart** mode, press **Connect**.
 3. FlowDPI checks the local ALT12 package. If needed, it downloads the [Flowseal 2.0.0 release asset](https://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0) over HTTPS and verifies its SHA-256 and contents. No manual import is required.
 4. Approve the expected Windows prompt only if you intend to start ALT12. WinDivert can affect traffic from other apps. Press **Disconnect** to stop the session.
 
