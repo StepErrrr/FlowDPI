@@ -271,6 +271,7 @@ class Memory
     public List<ClientProfile> Clients{get;set;}=[];
     public bool UseProxy{get;set;}
     public bool Smart{get;set;}
+    public bool PreferDirect{get;set;}
     public BrowserId? PowerBrowser{get;set;}
     [System.Text.Json.Serialization.JsonIgnore]
     public BrowserId? LaunchTarget=>UseProxy&&!Smart&&PowerBrowser is {} id&&Enum.IsDefined(id)&&

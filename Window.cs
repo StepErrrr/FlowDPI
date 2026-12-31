@@ -39,6 +39,7 @@ partial class Shell : Window
         Fault.Port=>L("Local port in use. Change it in Settings.","Порт занят. Измените его в настройках."),
         Fault.Handshake=>L("SOCKS5 handshake failed","Сбой согласования SOCKS5"),
         Fault.Quarantined => L("Engine blocked. See About.", "Движок заблокирован. См. «О программе»."),
+        Fault.Download => L("ALT12 download failed. Check access to GitHub and reconnect.","Не удалось скачать ALT12. Проверьте доступ к GitHub и повторите подключение."),
         Fault.Missing => L("External engine files missing", "Отсутствуют файлы внешнего движка"),
         Fault.DriverMissing => L("WinDivert files missing", "Отсутствуют файлы WinDivert"),
         Fault.Integrity => L("Unexpected files or hash mismatch", "Неизвестные файлы или несовпадение хеша"),
@@ -77,7 +78,7 @@ partial class Shell : Window
     string[] Pages => ["FlowDPI", L("Diagnostics", "Диагностика"), L("Networks", "Сети"), L("History", "История"), L("Settings", "Настройки"), L("Updates", "Обновления"), L("About", "О программе"),L("Applications","Приложения")];
     string State => trialRunning&&trial.State is AltState.AwaitingUac or AltState.Stopping ? AltStatus :
         new[] { L("Disconnected", "Отключено"), L("Diagnosing", "Диагностика"), L("Checking access", "Проверка доступа"), L("Access verified", "Доступ проверен"), L("Recovering", "Восстановление"), L("Limited connectivity", "Доступ ограничен"), L("Error", "Ошибка"), L("Initializing", "Инициализация"), L("Stopping", "Остановка"), L("Direct access", "Прямой доступ") }[(int)phase];
-    string ActionName => active!=null?L("Stop","Остановить"):prefs.LaunchTarget is {} target?
+    string ActionName => active!=null?L("Disconnect","Отключить"):prefs.Smart?L("Connect","Подключить"):prefs.LaunchTarget is {} target?
         L("Start · ","Запустить · ")+target:L("Start", "Включить");
     readonly Dictionary<string,SolidColorBrush> palette=new();
     SolidColorBrush B(string hex){
@@ -299,6 +300,7 @@ partial class Shell : Window
         if(!once&&!compare&&browser==null&&prefs.LaunchTarget is {} target)browser=browsers[(int)target];
         using var c = active = new CancellationTokenSource();
         var t = c.Token;
+        bool startAlt=false,initialClick=true;
         browserTest=browser?.Id;
         engineLost=false;core.ResetBudget();
         measuredViaProxy=prefs.UseProxy&&!once;
@@ -349,9 +351,15 @@ partial class Shell : Window
                 bool ok;
                 if(prefs.Smart){
                     if(first){core.ResetBudget();BindSmartNetwork();}
+                    if(initialClick&&!prefs.PreferDirect){startAlt=true;break;}
                     var result=await SmartRoute(t);
                     measuredViaProxy=false;
-                    if(result==null&&core.Stage==Stage.Idle){Status(Phase.Limited,trial.Archive==null?"needArchive":"approveAlt");break;}
+                    if(result==null&&core.Stage==Stage.Idle){
+                        startAlt=initialClick;
+                        if(!startAlt)Status(Phase.Limited,"reconnectAlt");
+                        break;
+                    }
+                    initialClick=false;
                     ok=result==true;
                 }
                 else if(prefs.UseProxy)ok=await CheckRoute(t);
@@ -396,7 +404,9 @@ partial class Shell : Window
             browserTest=null;
             active = null;
             if (note == "running") note = "possible";
-            if(prefs.Smart&&core.Stage==Stage.Idle&&!closing)RefreshNetwork();
+            if(startAlt&&!t.IsCancellationRequested&&!closing&&phase!=Phase.Error&&core.Stage==Stage.Idle)
+                RunTrial(true);
+            else if(prefs.Smart&&core.Stage==Stage.Idle&&!closing)RefreshNetwork();
             Draw();
         }
     }
@@ -411,8 +421,9 @@ partial class Shell : Window
         "networkChanged"=>L("Network changed · check again","Сеть изменилась · повторите проверку"),
         "altRetry"=>L("Rechecking ALT12 before rollback","Повторная проверка ALT12 перед откатом"),
         "altRollback"=>L("ALT12 stopped · direct recheck failed","ALT12 остановлен · прямая проверка не пройдена"),
-        "needArchive"=>PackageMessage(),
-        "approveAlt"=>L("ALT12 available · manual approval required","Доступен ALT12 · требуется подтверждение"),
+        "preparingAlt"=>L("Preparing ALT12 · verifying package","Подготовка ALT12 · проверка пакета"),
+        "downloadAlt"=>L("Preparing ALT12 · downloading from GitHub","Подготовка ALT12 · загрузка с GitHub"),
+        "reconnectAlt"=>L("Reconnect to start ALT12","Для запуска ALT12 повторите подключение"),
         "altMeasured"=>L("ALT12 · web checks passed · playback and voice unverified","ALT12 · веб-проверки пройдены · видео и голос не проверены"),
         "partial"=>L("ALT12 active · one service unavailable","ALT12 работает · один сервис недоступен"),
         "trial"=>L("Flowseal · compatibility unverified","Flowseal · совместимость не проверена"),
@@ -435,7 +446,7 @@ partial class Shell : Window
         "" when phase == Phase.Direct => L("Monitoring · Engine off", "Мониторинг · Движок выключен"),
         "" when phase == Phase.Online => L("FlowDPI via SOCKS5 · ","FlowDPI через SOCKS5 · ")+proxy.Endpoint,
         _ when Enum.TryParse<Fault>(note, out var fault) => Explain(fault),
-        "" when phase == Phase.Off => prefs.Smart?L("Direct access is checked first","Сначала проверим прямой доступ"):ActionName,
+        "" when phase == Phase.Off => prefs.Smart?AltHint:ActionName,
         _ => note
     };
     void Menu()
@@ -472,7 +483,7 @@ partial class Shell : Window
         brand.Children.Add(new Image { Source = brandIcon, Width = 34, Margin = new(0, 0, 10, 0) });
         Text(brand, "FlowDPI", 22, Ink, true);
         if(ActualHeight>684){
-            var build=Text(root,"1.0.0  ·  RC2",11,Soft,true);
+            var build=Text(root,"1.0.0  ·  Portable",11,Soft,true);
             build.VerticalAlignment=VerticalAlignment.Bottom;build.Margin=new(29,0,0,24);
         }
         string[] icons = ["\uE80F", "\uE9D9", "\uE968", "\uE81C", "\uE713", "\uE895", "\uE946","\uE71D"];
@@ -509,6 +520,8 @@ partial class Shell : Window
         core.Last=null;discord=youtube=null;udp=quic=null;cdn=null;media=null;measuredViaProxy=false;
         Save();Status(Phase.Off);
     }
+    string AltHint=>prefs.PreferDirect?L("Direct first, then ALT12 with UAC","Сначала напрямую, затем ALT12 с UAC"):
+        L("ALT12 · automatic setup · Windows approval required","ALT12 · автоматическая подготовка · потребуется UAC");
     void Home(Panel p)
     {
         var a = core.Last;
@@ -516,15 +529,12 @@ partial class Shell : Window
         var direct=Button(mode,L("Diagnostics","Диагностика"),()=>Choose(false),!prefs.UseProxy&&!prefs.Smart);
         var smart=Button(mode,L("Smart","Авто"),()=>Choose(false,true),prefs.Smart);
         smart.IsEnabled=direct.IsEnabled=active==null;
-        smart.ToolTip=L("Direct first, then ALT12 with approval","Сначала напрямую, затем ALT12 с подтверждением");
+        smart.ToolTip=AltHint;
         Button(mode,"⚙",()=>{page=4;Draw();}).ToolTip=Pages[4];
         var modeName=trialRunning&&(!prefs.Smart||kitSession)?L("Flowseal trial","Тест Flowseal"):prefs.Smart?L("Smart","Авто"):prefs.UseProxy?L("Manual SOCKS5","Ручной SOCKS5"):L("Diagnostics","Диагностика");
         var engine=proxy.Healthy()?"ByeDPI":trialRunning||prefs.Smart||trial.Blocked?"ALT12 · "+AltStatus:L("Off","Выключен");
         Row(p,modeName+" · "+L("Engine","Движок")+" · "+engine,L("Network  ", "Сеть  ") + NetworkName,Accent);
-        if(prefs.Smart&&active==null&&note=="needArchive")
-            Button(p,L("Import Flowseal ZIP","Импортировать ZIP Flowseal"),PickArchive,true);
-        if(prefs.Smart&&active==null&&note=="approveAlt"&&trial.Archive!=null)
-            Button(p,L("Start ALT12 until stopped (UAC)","Запустить ALT12 до остановки (UAC)"),()=>RunTrial(true),true);
+
         var hero = Card(p, 17);
         if(!Contrast&&mica)((Border)hero.Parent).Background=dark?Blend(B("D5293D5A"),B("C41C2539")):Blend(B("F7FFFFFF"),B("C7E0EFFF"));
         var stage = new Grid { Height = prefs.UseProxy?130:156 }; hero.Children.Add(stage);

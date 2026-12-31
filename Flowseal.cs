@@ -2,8 +2,7 @@ namespace Flow;
 
 enum AltState { Stopped, Starting, AwaitingUac, Running, Stopping, Error }
 
-// Only the explicit UI trial can create a worker. Normal adapter operations can
-// attach to a ready worker. Only Smart measures service health after explicit approval.
+// Only a user-initiated connection or trial can request the elevated worker.
 sealed class Flowseal : IEngine
 {
 #if YT_ALT12
@@ -55,6 +54,50 @@ sealed class Flowseal : IEngine
         CheckPackage(target);
         Archive=target;
         PackageFault=Fault.None;
+    }
+
+    internal const string ReleaseUrl="https://github.com/Flowseal/zapret-discord-youtube/releases/download/2.0.0/"+PackageName;
+    const int PackageBytes=1795254;
+    internal static async Task<byte[]> FetchPackage(CancellationToken t){
+        using var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){
+            MaxResponseContentBufferSize=PackageBytes,Timeout=TimeSpan.FromSeconds(30)};
+        using var first=await client.GetAsync(ReleaseUrl,t);
+        if(first.StatusCode==System.Net.HttpStatusCode.OK)return await first.Content.ReadAsByteArrayAsync(t);
+        if(first.StatusCode!=System.Net.HttpStatusCode.Found||first.Headers.Location is not
+           {IsAbsoluteUri:true,Scheme:"https",Host:"release-assets.githubusercontent.com",IsDefaultPort:true,UserInfo:""} url)
+            throw new HttpRequestException();
+        using var asset=await client.GetAsync(url,t);
+        if(asset.StatusCode!=System.Net.HttpStatusCode.OK)throw new HttpRequestException();
+        return await asset.Content.ReadAsByteArrayAsync(t);
+    }
+
+    internal async Task EnsurePackage(string sidecar,string destination,CancellationToken t,Func<CancellationToken,Task<byte[]>> fetch){
+        t.ThrowIfCancellationRequested();
+        if(worker!=null||Blocked)throw new EngineException(Fault.Conflict);
+        if(Discover(sidecar,destination))return;
+        if(PackageFault==Fault.Conflict)throw new EngineException(Fault.Permissions);
+        long start=Environment.TickCount64;
+        byte[] bytes;
+        try{bytes=await fetch(t);}
+        catch(OperationCanceledException) when(!t.IsCancellationRequested){throw new EngineException(Fault.Timeout);}
+        catch(HttpRequestException){throw new EngineException(Fault.Download);}
+        finally{HealthTiming.Record("alt.download",start);}
+        t.ThrowIfCancellationRequested();
+        if(bytes.Length!=PackageBytes||Convert.ToHexString(SHA256.HashData(bytes))!=ZipHash)
+            throw new EngineException(Fault.Integrity);
+        string dir=Path.GetDirectoryName(destination)!;
+        Directory.CreateDirectory(dir);
+        if(File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint))throw new EngineException(Fault.Integrity);
+        string temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".zip");
+        bool owned=false;
+        try{
+            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                owned=true;
+                stream.Write(bytes);
+            }
+            t.ThrowIfCancellationRequested();
+            Import(temp,destination);
+        }finally{if(owned)File.Delete(temp);}
     }
 
     internal bool Discover(string sidecar,string? destination=null){

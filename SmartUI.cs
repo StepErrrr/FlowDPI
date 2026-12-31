@@ -170,21 +170,8 @@ partial class Shell
     async Task<bool?> SmartRoute(CancellationToken t){
         if(core.Current!=Plan.Direct||core.Stage!=Stage.Idle)throw new EngineException(Fault.Conflict);
         var ok=await core.SmartMeasure(t);
-#if NATIVE_KIT && YT_ALT12 && !FLOW_TESTS
-        if(ok==false&&!trial.Blocked&&trial.Archive==null&&!trial.Discover(KitConsole.Archive))return null;
-#else
-        if(ok==false&&trial.Archive==null&&!trial.Blocked)return null;
-#endif
-        if(Core.SmartChoice(core.Current,ok,trial.Archive!=null&&!trial.Blocked)!=Flowseal.Trial)return ok==true;
-#if YT_ALT12
         t.ThrowIfCancellationRequested();
-#if NATIVE_KIT && !FLOW_TESTS
-        await Flowseal.EnsureHost(t);
-#endif
-        return null; // Only the dedicated button can start the privileged worker.
-#else
-        return false;
-#endif
+        return Core.SmartChoice(core.Current,ok,!trial.Blocked)==Flowseal.Trial ? null : ok==true;
     }
 
     async Task<bool> CheckRoute(CancellationToken t){

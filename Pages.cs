@@ -133,6 +133,9 @@ partial class Shell
                 break;
             case 4:
                 Text(s,L("Advanced settings","Расширенные настройки"),17,Ink,true);
+                var directFirst=new CheckBox{Content=L("Check direct access before ALT12","Проверять прямой доступ перед ALT12"),IsChecked=prefs.PreferDirect,IsEnabled=active==null,Foreground=Ink,Margin=new(0,8,0,8)};
+                directFirst.Click+=(_,_)=>{prefs.PreferDirect=directFirst.IsChecked==true;Save();Draw();};
+                s.Children.Add(directFirst);
                 Button(s,L("ByeDPI · manual · experimental","ByeDPI · вручную · эксперимент"),()=>{
                     page=0;Choose(true);
                 },prefs.UseProxy).IsEnabled=active==null&&proxy.Detect()==Fault.None;
@@ -149,7 +152,7 @@ partial class Shell
                     if(trial.Archive!=null)Text(s,L("Verified package · ","Пакет проверен · ")+Path.GetFileName(trial.Archive),14,Accent);
                     else {
                         Text(s,PackageMessage(),14,Soft);
-                        Text(s,L("Official release → Source code (zip)","Официальный выпуск → Source code (zip)")+
+                        Text(s,L("Optional manual package","Пакет для ручного импорта")+" · "+Flowseal.PackageName+
                             "\nhttps://github.com/Flowseal/zapret-discord-youtube/releases/tag/2.0.0",13,Soft);
                     }
                     var actions=Stack(s,true);
@@ -216,7 +219,7 @@ partial class Shell
                 Option(L("Opaque background", "Непрозрачный фон"), prefs.Opaque, v => { prefs.Opaque=v; Theme(); });
                 Option(L("Reduce motion", "Уменьшить движение"), prefs.Still, v => prefs.Still = v);
                 Option(L("Minimize to tray", "Сворачивать в трей"), prefs.Tray, v => prefs.Tray = v);
-                const string startupName = "FlowDPI-100-RC2";
+                const string startupName = "FlowDPI-100";
                 string command = "\"" + Environment.ProcessPath + "\"";
                 Option(L("Launch at Windows sign-in", "Запускать при входе в Windows"), string.Equals(Registry.GetValue("HKEY_CURRENT_USER\\" + Startup, startupName, null) as string, command, StringComparison.OrdinalIgnoreCase), v =>
                 {
@@ -227,7 +230,7 @@ partial class Shell
                 });
                 break;
             case 5:
-                Row(s, L("Current version", "Версия"), "1.0.0 RC2 Portable");
+                Row(s, L("Current version", "Версия"), "1.0.0 Portable");
                 Text(s, "GitHub   ·   StepErrrr/FlowDPI", 14, Soft);
                 if(string.IsNullOrEmpty(UpdateManifest.Pin))
                     Text(s,L("Updates disabled · no trusted publisher key","Обновления отключены · нет доверенного ключа издателя"),14,Soft);
@@ -245,7 +248,7 @@ partial class Shell
                 Text(s, notes, 14, Soft);
                 break;
             default:
-                Text(s, "FlowDPI    1.0.0 RC2 Portable", 23, Accent, true);
+                Text(s, "FlowDPI    1.0.0 Portable", 23, Accent, true);
                 Text(s, "Your network. Your flow.    © StepErrrr");
                 Text(s,"ByeDPI v0.17.3 · SOCKS5 · TCP",16,Accent,true);
                 Text(s, L("Zapret v72.13 remains blocked", "Zapret v72.13 заблокирован"), 17, Accent, true);
@@ -310,36 +313,36 @@ partial class Shell
     bool kitSession=false;
     string PackageMessage(){
 #if NATIVE_KIT
-        if(trial.PackageFault==Fault.Integrity)return L("Flowseal package damaged. Import the original 2.0.0 ZIP.","Пакет Flowseal повреждён. Импортируйте оригинальный ZIP 2.0.0.");
+        if(trial.PackageFault==Fault.Integrity)return L("Package damaged. Connect to verify and repair.","Пакет повреждён. Подключитесь для проверки и восстановления.");
         if(trial.PackageFault==Fault.Conflict)return L("Cannot access the Flowseal engine folder.","Нет доступа к папке движка Flowseal.");
 #endif
-        return L("ALT12 missing. Import the Flowseal 2.0.0 source ZIP once.","ALT12 не установлен. Один раз импортируйте исходный ZIP Flowseal 2.0.0.");
+        return L("ALT12 will be prepared automatically on connect.","ALT12 будет подготовлен автоматически при подключении.");
     }
     void PickArchive()
     {
-        var picker=new Microsoft.Win32.OpenFileDialog{Title=L("Select Flowseal 2.0.0 source ZIP","Выберите исходный ZIP Flowseal 2.0.0"),Filter="Flowseal 2.0.0|*.zip",CheckFileExists=true};
+        var picker=new Microsoft.Win32.OpenFileDialog{Title=L("Select the Flowseal 2.0.0 release ZIP","Выберите ZIP из файлов релиза Flowseal 2.0.0"),Filter="Flowseal 2.0.0|*.zip",CheckFileExists=true};
         if(picker.ShowDialog(this)!=true || active!=null)return;
         try{
 #if NATIVE_KIT
             trial.Import(picker.FileName);
-            if(note=="needArchive")Status(Phase.Limited,"approveAlt");
+
 #else
             trial.Configure(picker.FileName);
-            if(note=="needArchive")Status(Phase.Off);
+
 #endif
-            else Draw();
+            Draw();
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException){
             System.Windows.MessageBox.Show(e is not (EngineException or InvalidDataException)
                 ?L("Cannot read the ZIP or save it under LocalAppData.","Не удаётся прочитать ZIP или сохранить его в LocalAppData.")
-                :L("Expected the original Flowseal 2.0.0 source ZIP on a local disk. Checksum or content mismatch.",
-                   "Нужен оригинальный ZIP Flowseal 2.0.0 на локальном диске. Не совпала контрольная сумма или содержимое."));
+                :L("Select zapret-discord-youtube-2.0.0.zip from the release assets on a local disk. Checksum or content mismatch.",
+                   "Нужен файл релиза zapret-discord-youtube-2.0.0.zip на локальном диске. Не совпала контрольная сумма или содержимое."));
         }
     }
     async void RunTrial(bool smart)
     {
-        if(smart&&(!prefs.Smart||kitSession||note!="approveAlt"))return;
-        if(active!=null||trialRunning||trial.Blocked||trial.Archive==null||!IsEnabled)return;
+        if(smart&&(!prefs.Smart||kitSession))return;
+        if(active!=null||trialRunning||trial.Blocked||!IsEnabled)return;
         using var c=active=new CancellationTokenSource();
         trialRunning=true;desktop=null;trialVideo=Playback.Untested;
         bool rollback=false,restored=false,observing=false,directOnly=false;
@@ -368,12 +371,7 @@ partial class Shell
         try{
             trial.SetState(AltState.Starting);
             Status(Phase.Initializing,"trial");
-#if NATIVE_KIT
-            if(!File.Exists(trial.Archive)){
-                trial.Discover(KitConsole.Archive);
-                if(trial.Archive==null)throw new EngineException(Fault.Missing);
-            }
-#endif
+
             if(smart){
                 await Task.Run(()=>{
                     var link=LinkCheck.State();
@@ -384,12 +382,20 @@ partial class Shell
                 if(network!=core.Id)
                     throw new EngineException(Fault.NetworkChanged);
                 BindSmartNetwork();
-                if(!core.RecentDirectFailure()){
+                if(prefs.PreferDirect&&!core.RecentDirectFailure()){
                     Status(Phase.Analyze);
                     var direct=await core.SmartMeasure(c.Token);
                     if(direct!=false){directOnly=true;restored=direct==true;return;}
                 }
             }
+#if NATIVE_KIT
+            Status(Phase.Initializing,trial.Archive==null?"downloadAlt":"preparingAlt");
+            await Task.Run(()=>trial.EnsurePackage(KitConsole.Archive,Flowseal.PackagePath,c.Token,Flowseal.FetchPackage),c.Token);
+            c.Token.ThrowIfCancellationRequested();
+            if(smart&&await Task.Run(prefs.Network,c.Token).WaitAsync(TimeSpan.FromSeconds(5),c.Token)!=network)
+                throw new EngineException(Fault.NetworkChanged);
+            Status(Phase.Initializing,"trial");
+#endif
             try{await core.TrialRun(trial,c.Token,smart?Observe:null);}
             catch(EngineException ex) when(observing&&core.Stage==Stage.Idle&&!trial.Blocked&&ex.Kind is Fault.Worker or Fault.Exited){
                 rollback=true;
@@ -405,6 +411,9 @@ partial class Shell
         }catch(OperationCanceledException){}
         catch(TimeoutException){error=Fault.Timeout;}
         catch(EngineException ex){error=ex.Kind;}
+        catch(InvalidDataException){error=Fault.Integrity;}
+        catch(UnauthorizedAccessException){error=Fault.Permissions;}
+        catch(IOException){error=Fault.Permissions;}
         catch{error=Fault.Worker;}
         finally{
             core.GuardNetwork(null);
